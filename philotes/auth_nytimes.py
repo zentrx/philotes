@@ -10,71 +10,114 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("WebKit", "6.0")
 from gi.repository import Gtk, WebKit, GLib
 from philotes.session_manager import SessionManager
-from philotes.config import CONFIG_DIR
+from philotes.config import CONFIG_DIR, USER_AGENT
 
-USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
-NYTIMES_LOGIN_URL = "https://myaccount.nytimes.com/auth/login"
+NYTIMES_LOGIN_URL = "https://myaccount.nytimes.com/auth/login?redirect_uri=https%3A%2F%2Fwww.nytimes.com%2Faccount"
+NYTIMES_GRAPHQL_URL = "https://samizdat-graphql.nytimes.com/graphql/v2"
+NYTIMES_GRAPHQL_TOKEN = (
+    "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs+/oUCTBmD/cLdmcecrnBMHiU/pxQCn2DDyaPKUOXxi4"
+    "p0uUSZQzsuq1pJ1m5z1i0YGPd1U1OeGHAChWtqoxC7bFMCXcwnE1oyui9G1uobgpm1GdhtwkR7ta7akVTcsF8zxi"
+    "Xx7DNXIPd2nIJFH83rmkZueKrC4JVaNzjvD+Z03piLn5bHWU6+w+rA+kyJtGgZNTXKyPh6EC6o5N+rknNMG5+CdT"
+    "q35p8f99WjFawSvYgP9V64kgckbTbtdJ6YhVP58TnuYgr12urtwnIqWP9KSJ1e5vmgf3tunMqWNm6+AnsqNj8mCL"
+    "dCuc5cEB74CwUeQcP2HQQmbCddBy2y0mEwIDAQAB"
+)
 
-EXTRACT_USER_INFO_JS = """
-(function() {
-    try {
-        let email = null;
-        let displayName = null;
-        let subscribed = true;
-        let loggedIn = false;
-
-        const cookies = document.cookie || "";
-        if (cookies.includes("NYT-S=") || cookies.includes("NYT-T=") || cookies.includes("nyt-jk=") || cookies.includes("NYT-HD=")) {
-            loggedIn = true;
-        }
-
-        if (window.nyt_user) {
-            email = window.nyt_user.email || window.nyt_user.username;
-            displayName = window.nyt_user.displayName || window.nyt_user.name;
-            if (window.nyt_user.sub !== undefined) subscribed = !!window.nyt_user.sub;
-            if (window.nyt_user.entitlements && (window.nyt_user.entitlements.includes("games") || window.nyt_user.entitlements.includes("hd"))) {
-                subscribed = true;
-            }
-        }
-
-        if (!email && window.__NYT__) {
-            const u = window.__NYT__.user || window.__NYT__.userData;
-            if (u) {
-                email = u.email || u.username;
-                displayName = u.displayName || u.name;
-                if (u.sub !== undefined) subscribed = !!u.sub;
-                if (u.entitlements && (u.entitlements.includes("games") || u.entitlements.includes("hd"))) {
-                    subscribed = true;
-                }
-            }
-        }
-
-        if (!email) {
-            const emailElem = document.querySelector('[data-testid="user-email"]') || document.querySelector('.user-email') || document.querySelector('#email');
-            if (emailElem) {
-                email = emailElem.innerText || emailElem.textContent || emailElem.value;
-            }
-        }
-
-        const uri = window.location.href;
-
-        // Any authenticated session with NYT-S cookie is treated as subscribed by default
-        if (loggedIn) {
-            subscribed = true;
-        }
-
-        return JSON.stringify({
-            loggedIn: loggedIn,
-            email: email,
-            displayName: displayName,
-            subscribed: subscribed,
-            currentUrl: uri
-        });
-    } catch(e) {
-        return JSON.stringify({loggedIn: false, email: null, displayName: null, subscribed: true, currentUrl: window.location.href});
+USER_QUERY_GQL = """query UserQuery {
+  user {
+    __typename
+    profile {
+      displayName
+      email
+      givenName
+      familyName
     }
-})();
+    userInfo {
+      regiId
+      entitlements
+    }
+    subscriptionDetails {
+      bundleType
+      status
+      hasActiveEntitlements
+      entitlements
+      subscriptionName
+      subscriptionProducts
+      subscriptionLabels
+    }
+  }
+}"""
+
+FETCH_USER_QUERY_JS = f"""
+const cfg = (window.__preloadedData && window.__preloadedData.config) || {{}};
+const url = cfg.gqlUrlClient || {json.dumps(NYTIMES_GRAPHQL_URL)};
+const baseHeaders = cfg.gqlRequestHeaders || {{
+    "nyt-app-type": "project-vi",
+    "nyt-app-version": "0.0.5",
+    "nyt-token": {json.dumps(NYTIMES_GRAPHQL_TOKEN)}
+}};
+const resp = await fetch(url, {{
+    method: "POST",
+    credentials: "include",
+    headers: Object.assign({{
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+    }}, baseHeaders),
+    body: JSON.stringify({{
+        operationName: "UserQuery",
+        variables: {{}},
+        query: {json.dumps(USER_QUERY_GQL)}
+    }})
+}});
+const payload = await resp.json();
+return JSON.stringify(payload);
 """
+
+
+def parse_nytimes_user_response(resp_data: dict) -> dict | None:
+    """
+    Parses the NYTimes samizdat-graphql UserQuery response into user profile and subscription fields.
+    Returns None if the session is unauthenticated (profile is null).
+    """
+    if not isinstance(resp_data, dict):
+        return None
+
+    user = (resp_data.get("data") or {}).get("user")
+    if not isinstance(user, dict):
+        return None
+
+    profile = user.get("profile")
+    user_info = user.get("userInfo") or {}
+    if not isinstance(profile, dict):
+        return None
+
+    email = profile.get("email")
+    if not email:
+        return None
+
+    given_name = (profile.get("givenName") or "").strip()
+    family_name = (profile.get("familyName") or "").strip()
+    full_name = f"{given_name} {family_name}".strip()
+    display_name = full_name or profile.get("displayName") or email
+
+    entitlements = user_info.get("entitlements") or []
+    sub_details = user.get("subscriptionDetails") or []
+
+    subscribed = ("XWD" in entitlements) or ("AAA" in entitlements)
+    if not subscribed and isinstance(sub_details, list):
+        for sub in sub_details:
+            if isinstance(sub, dict) and sub.get("hasActiveEntitlements") is True:
+                products = sub.get("subscriptionProducts") or []
+                sub_ents = sub.get("entitlements") or []
+                if "GAMES" in products or "XWD" in sub_ents or "AAA" in sub_ents:
+                    subscribed = True
+                    break
+
+    return {
+        "username": email,
+        "display_name": display_name,
+        "regi_id": user_info.get("regiId"),
+        "subscribed": subscribed,
+    }
 
 
 class NYTimesLoginWindow(Gtk.Window):
@@ -167,41 +210,35 @@ class NYTimesLoginWindow(Gtk.Window):
 
         def on_js_finished(web_view, result):
             try:
-                val = web_view.evaluate_javascript_finish(result)
+                val = web_view.call_async_javascript_function_finish(result)
                 if not val:
                     if force:
-                        self.status_label.set_text("Unable to detect login state yet. Please log in first.")
+                        self.status_label.set_text("Unable to retrieve NYTimes account profile yet. Please log in first.")
                     return
-                data = json.loads(val.to_string())
-                is_logged_in = data.get("loggedIn", False)
-                current_url = data.get("currentUrl", "")
 
-                if is_logged_in or (force and "/auth/" not in current_url):
+                resp_data = json.loads(val.to_string())
+                user_data = parse_nytimes_user_response(resp_data)
+
+                if user_data:
                     self.auth_completed = True
-                    email = data.get("email")
-                    display_name = data.get("displayName")
-                    subscribed = data.get("subscribed", True)
-
-                    if not email or "@" not in email:
-                        # Prompt or fallback to account index if email omitted
-                        acc_count = len(SessionManager.get_instance()._sessions)
-                        email = f"nytimes.user{acc_count}@nytimes.com"
-                    if not display_name:
-                        display_name = email.split("@")[0].capitalize()
-
+                    user_data["profile_dir"] = self.profile_dir_name
                     if self.on_success_cb:
-                        self.on_success_cb({
-                            "username": email,
-                            "display_name": display_name,
-                            "subscribed": subscribed,
-                            "profile_dir": self.profile_dir_name,
-                        })
-
+                        self.on_success_cb(user_data)
                     self.close()
                 elif force:
                     self.status_label.set_text("Login not completed yet. Please finish entering your credentials.")
             except Exception as e:
-                sys.stderr.write(f"[NYTimes Auth] JS evaluation error: {e}\n")
+                sys.stderr.write(f"[NYTimes Auth] UserQuery evaluation error: {e}\n")
+                if force:
+                    self.status_label.set_text("Could not verify NYTimes session yet. Please wait for the page to finish loading.")
 
-        self.web_view.evaluate_javascript(EXTRACT_USER_INFO_JS, -1, None, None, None, on_js_finished)
+        self.web_view.call_async_javascript_function(
+            FETCH_USER_QUERY_JS,
+            -1,
+            None,
+            None,
+            None,
+            None,
+            on_js_finished,
+        )
         return False

@@ -7,9 +7,13 @@ from philotes import __version__
 from philotes.account_manager import AccountManager
 from philotes.auth import GCPAuthManager, parse_id_token
 from philotes.auth_nytimes import NYTimesLoginWindow
-from philotes.session_manager import SessionManager
 from philotes.components.account_card import AccountCardWidget
-from philotes.settings_manager import SettingsManager, SERVICE_POOLS, TAB_METADATA
+from philotes.settings_manager import (
+    SettingsManager,
+    SERVICE_POOLS,
+    TAB_METADATA,
+    DEFAULT_TAB_ORDER,
+)
 
 CATEGORIES = [
     {
@@ -38,6 +42,7 @@ CATEGORIES = [
     },
 ]
 
+
 class SettingsView(Gtk.Box):
     def __init__(self, on_accounts_changed_cb=None, on_reset_tab_order_cb=None, on_tab_toggled_cb=None):
         super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
@@ -53,6 +58,8 @@ class SettingsView(Gtk.Box):
         self.current_category = "google"
         self.category_buttons = {}
         self.category_labels = {}
+        self.provider_tabs_boxes = {}
+        self.provider_cards_boxes = {}
 
         # -------------------------------------------------------------
         # Left Sidebar (Master Rail)
@@ -122,9 +129,19 @@ class SettingsView(Gtk.Box):
         self.detail_stack.set_hexpand(True)
         self.detail_stack.set_vexpand(True)
 
-        # Build Detail Pages
-        self.detail_stack.add_named(self._build_google_page(), "google")
-        self.detail_stack.add_named(self._build_nytimes_page(), "nytimes")
+        # Build Provider Detail Pages from SERVICE_POOLS
+        provider_add_handlers = {
+            "google": self._on_add_google_card_clicked,
+            "nytimes": self._on_add_nytimes_card_clicked,
+        }
+        for provider_id, pool_meta in SERVICE_POOLS.items():
+            page = self._build_provider_page(
+                provider_id=provider_id,
+                pool_meta=pool_meta,
+                on_add_card_cb=provider_add_handlers.get(provider_id),
+            )
+            self.detail_stack.add_named(page, provider_id)
+
         self.detail_stack.add_named(self._build_tabs_page(), "tabs")
         self.detail_stack.add_named(self._build_system_page(), "system")
 
@@ -157,7 +174,7 @@ class SettingsView(Gtk.Box):
     # -----------------------------------------------------------------
     # Page Builders
     # -----------------------------------------------------------------
-    def _build_google_page(self) -> Gtk.ScrolledWindow:
+    def _build_provider_page(self, provider_id: str, pool_meta: dict, on_add_card_cb) -> Gtk.ScrolledWindow:
         scrolled = Gtk.ScrolledWindow()
         scrolled.set_hexpand(True)
         scrolled.set_vexpand(True)
@@ -167,11 +184,11 @@ class SettingsView(Gtk.Box):
         page_vbox.set_hexpand(True)
 
         header_title = Gtk.Label()
-        header_title.set_markup("<span size='x-large' weight='bold'>Google Service Logins</span>")
+        header_title.set_markup(f"<span size='x-large' weight='bold'>{pool_meta['title']}</span>")
         header_title.set_halign(Gtk.Align.START)
         page_vbox.append(header_title)
 
-        sec_desc = Gtk.Label(label="GCP OAuth 2.0 PKCE authentication for Google Chat, Google Messages, Google Keep, Google Tasks, and Workspace services.")
+        sec_desc = Gtk.Label(label=pool_meta["description"])
         sec_desc.add_css_class("section-desc")
         sec_desc.set_halign(Gtk.Align.START)
         sec_desc.set_wrap(True)
@@ -187,119 +204,48 @@ class SettingsView(Gtk.Box):
         tabs_header.set_halign(Gtk.Align.START)
         tabs_card.append(tabs_header)
 
-        tabs_desc = Gtk.Label(label="Toggle background memory mounting for individual Google services.")
+        tabs_desc = Gtk.Label(label=pool_meta["tabs_description"])
         tabs_desc.add_css_class("section-desc")
         tabs_desc.set_halign(Gtk.Align.START)
         tabs_desc.set_wrap(True)
         tabs_card.append(tabs_desc)
 
-        self.google_tabs_vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        self.google_tabs_vbox.add_css_class("service-tabs-list")
-        self.google_tabs_vbox.set_hexpand(True)
-        tabs_card.append(self.google_tabs_vbox)
+        tabs_vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        tabs_vbox.add_css_class("service-tabs-list")
+        tabs_vbox.set_hexpand(True)
+        tabs_card.append(tabs_vbox)
         page_vbox.append(tabs_card)
+        self.provider_tabs_boxes[provider_id] = tabs_vbox
 
-        # Group Card 2: Google Auth Cards
+        # Group Card 2: Provider Auth Cards
         auth_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         auth_card.add_css_class("settings-group-card")
         auth_card.set_hexpand(True)
 
         auth_header = Gtk.Label()
-        auth_header.set_markup("<span size='medium' weight='bold'>Google Auth Cards</span>")
+        auth_header.set_markup(f"<span size='medium' weight='bold'>{pool_meta['cards_title']}</span>")
         auth_header.set_halign(Gtk.Align.START)
         auth_card.append(auth_header)
 
-        auth_desc = Gtk.Label(label="Active card is illuminated. Exactly one card is active per provider pool.")
+        auth_desc = Gtk.Label(label=pool_meta["cards_description"])
         auth_desc.add_css_class("section-desc")
         auth_desc.set_halign(Gtk.Align.START)
         auth_desc.set_wrap(True)
         auth_card.append(auth_desc)
 
-        self.cards_vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        self.cards_vbox.set_hexpand(True)
-        auth_card.append(self.cards_vbox)
+        cards_vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        cards_vbox.set_hexpand(True)
+        auth_card.append(cards_vbox)
+        self.provider_cards_boxes[provider_id] = cards_vbox
 
-        add_user_btn = Gtk.Button(label="+ Add Google Auth Card")
+        add_user_btn = Gtk.Button(label=pool_meta["add_button_label"])
         add_user_btn.add_css_class("add-account-btn")
         add_user_btn.set_hexpand(True)
-        add_user_btn.connect("clicked", self._on_add_google_card_clicked)
+        if on_add_card_cb:
+            add_user_btn.connect("clicked", on_add_card_cb)
         auth_card.append(add_user_btn)
 
         page_vbox.append(auth_card)
-
-        scrolled.set_child(page_vbox)
-        return scrolled
-
-    def _build_nytimes_page(self) -> Gtk.ScrolledWindow:
-        scrolled = Gtk.ScrolledWindow()
-        scrolled.set_hexpand(True)
-        scrolled.set_vexpand(True)
-        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-
-        page_vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        page_vbox.set_hexpand(True)
-
-        header_title = Gtk.Label()
-        header_title.set_markup("<span size='x-large' weight='bold'>New York Times Service Logins</span>")
-        header_title.set_halign(Gtk.Align.START)
-        page_vbox.append(header_title)
-
-        sec_desc = Gtk.Label(label="Authentication & Subscription management for NYTimes Wordle and Games services.")
-        sec_desc.add_css_class("section-desc")
-        sec_desc.set_halign(Gtk.Align.START)
-        sec_desc.set_wrap(True)
-        page_vbox.append(sec_desc)
-
-        # Group Card 1: Controlled Service Tabs
-        tabs_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        tabs_card.add_css_class("settings-group-card")
-        tabs_card.set_hexpand(True)
-
-        tabs_header = Gtk.Label()
-        tabs_header.set_markup("<span size='medium' weight='bold'>Controlled Service Tabs</span>")
-        tabs_header.set_halign(Gtk.Align.START)
-        tabs_card.append(tabs_header)
-
-        tabs_desc = Gtk.Label(label="Toggle background memory mounting for NYTimes Wordle.")
-        tabs_desc.add_css_class("section-desc")
-        tabs_desc.set_halign(Gtk.Align.START)
-        tabs_desc.set_wrap(True)
-        tabs_card.append(tabs_desc)
-
-        self.nytimes_tabs_vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        self.nytimes_tabs_vbox.add_css_class("service-tabs-list")
-        self.nytimes_tabs_vbox.set_hexpand(True)
-        tabs_card.append(self.nytimes_tabs_vbox)
-        page_vbox.append(tabs_card)
-
-        # Group Card 2: NYTimes Auth Cards
-        auth_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        auth_card.add_css_class("settings-group-card")
-        auth_card.set_hexpand(True)
-
-        auth_header = Gtk.Label()
-        auth_header.set_markup("<span size='medium' weight='bold'>NYTimes Auth Cards</span>")
-        auth_header.set_halign(Gtk.Align.START)
-        auth_card.append(auth_header)
-
-        auth_desc = Gtk.Label(label="Manage New York Times authentication and Games subscription status.")
-        auth_desc.add_css_class("section-desc")
-        auth_desc.set_halign(Gtk.Align.START)
-        auth_desc.set_wrap(True)
-        auth_card.append(auth_desc)
-
-        self.nytimes_cards_vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        self.nytimes_cards_vbox.set_hexpand(True)
-        auth_card.append(self.nytimes_cards_vbox)
-
-        add_nyt_user_btn = Gtk.Button(label="+ Add NYTimes Auth Card")
-        add_nyt_user_btn.add_css_class("add-account-btn")
-        add_nyt_user_btn.set_hexpand(True)
-        add_nyt_user_btn.connect("clicked", self._on_add_nytimes_card_clicked)
-        auth_card.append(add_nyt_user_btn)
-
-        page_vbox.append(auth_card)
-
         scrolled.set_child(page_vbox)
         return scrolled
 
@@ -345,14 +291,18 @@ class SettingsView(Gtk.Box):
         order_desc.set_wrap(True)
         order_card.append(order_desc)
 
-        # Summary box showing default sequence
+        # Summary box showing default sequence derived from TAB_METADATA
         seq_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         seq_title = Gtk.Label(label="Default Tab Sequence:")
         seq_title.add_css_class("settings-meta-item")
         seq_title.set_halign(Gtk.Align.START)
         seq_box.append(seq_title)
 
-        seq_list = Gtk.Label(label="1. Chat  •  2. Messages  •  3. Tasks  •  4. Keep  •  5. Wordle")
+        default_seq_text = "  •  ".join(
+            f"{idx}. {TAB_METADATA[tid]['short_name']}"
+            for idx, tid in enumerate(DEFAULT_TAB_ORDER, start=1)
+        )
+        seq_list = Gtk.Label(label=default_seq_text)
         seq_list.add_css_class("settings-meta-value")
         seq_list.set_halign(Gtk.Align.START)
         seq_list.set_wrap(True)
@@ -423,7 +373,11 @@ class SettingsView(Gtk.Box):
         desktop_card.append(dc_row)
 
         color_scheme = SettingsManager.get_instance().get_system_color_scheme()
-        scheme_label_text = "Dark (High Contrast / Dark Mode)" if color_scheme == "dark" else ("Light" if color_scheme == "light" else "Default (Dark Slate)")
+        scheme_label_text = (
+            "Dark (High Contrast / Dark Mode)"
+            if color_scheme == "dark"
+            else ("Light" if color_scheme == "light" else "Default (Dark Slate)")
+        )
         cs_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         cs_lbl = Gtk.Label(label="System Color Scheme:")
         cs_lbl.add_css_class("settings-meta-item")
@@ -488,53 +442,44 @@ class SettingsView(Gtk.Box):
         self.refresh_cards()
 
     def refresh_cards(self):
-        # Refresh Google Cards
-        while child := self.cards_vbox.get_first_child():
-            self.cards_vbox.remove(child)
+        account_mgr = AccountManager.get_instance()
+        for provider_id, pool_meta in SERVICE_POOLS.items():
+            cards_vbox = self.provider_cards_boxes.get(provider_id)
+            if not cards_vbox:
+                continue
 
-        google_cards = AccountManager.get_instance().get_cards(provider="google")
-        if not google_cards:
-            empty_label = Gtk.Label(label="No Auth Cards present in Google Service Pool. Click '+ Add Google Auth Card' below.")
-            empty_label.add_css_class("section-desc")
-            empty_label.set_halign(Gtk.Align.START)
-            self.cards_vbox.append(empty_label)
-        else:
-            for card_data in google_cards:
-                card_widget = AccountCardWidget(card_data, on_state_changed_cb=self._on_card_state_changed)
-                self.cards_vbox.append(card_widget)
+            while child := cards_vbox.get_first_child():
+                cards_vbox.remove(child)
 
-        # Refresh NYTimes Cards
-        while child := self.nytimes_cards_vbox.get_first_child():
-            self.nytimes_cards_vbox.remove(child)
+            cards = account_mgr.get_cards(provider=provider_id)
+            if not cards:
+                short_title = pool_meta.get("short_title", provider_id.capitalize())
+                add_label = pool_meta.get("add_button_label", "+ Add Auth Card")
+                empty_label = Gtk.Label(
+                    label=f"No Auth Cards present in {short_title} Service Pool. Click '{add_label}' below."
+                )
+                empty_label.add_css_class("section-desc")
+                empty_label.set_halign(Gtk.Align.START)
+                cards_vbox.append(empty_label)
+            else:
+                for card_data in cards:
+                    card_widget = AccountCardWidget(card_data, on_state_changed_cb=self._on_card_state_changed)
+                    cards_vbox.append(card_widget)
 
-        nyt_cards = AccountManager.get_instance().get_cards(provider="nytimes")
-        if not nyt_cards:
-            empty_nyt_label = Gtk.Label(label="No Auth Cards present in NYTimes Service Pool. Click '+ Add NYTimes Auth Card' below.")
-            empty_nyt_label.add_css_class("section-desc")
-            empty_nyt_label.set_halign(Gtk.Align.START)
-            self.nytimes_cards_vbox.append(empty_nyt_label)
-        else:
-            for card_data in nyt_cards:
-                card_widget = AccountCardWidget(card_data, on_state_changed_cb=self._on_card_state_changed)
-                self.nytimes_cards_vbox.append(card_widget)
-
-        # Refresh Service Tabs
         self.refresh_service_tabs()
 
     def refresh_service_tabs(self):
-        # Refresh Google service tabs
-        while child := self.google_tabs_vbox.get_first_child():
-            self.google_tabs_vbox.remove(child)
-        for tab_id in SERVICE_POOLS.get("google", {}).get("tabs", []):
-            row = self._create_service_tab_row(tab_id)
-            self.google_tabs_vbox.append(row)
+        for provider_id, pool_meta in SERVICE_POOLS.items():
+            tabs_vbox = self.provider_tabs_boxes.get(provider_id)
+            if not tabs_vbox:
+                continue
 
-        # Refresh NYTimes service tabs
-        while child := self.nytimes_tabs_vbox.get_first_child():
-            self.nytimes_tabs_vbox.remove(child)
-        for tab_id in SERVICE_POOLS.get("nytimes", {}).get("tabs", []):
-            row = self._create_service_tab_row(tab_id)
-            self.nytimes_tabs_vbox.append(row)
+            while child := tabs_vbox.get_first_child():
+                tabs_vbox.remove(child)
+
+            for tab_id in pool_meta.get("tabs", []):
+                row = self._create_service_tab_row(tab_id)
+                tabs_vbox.append(row)
 
     def _create_service_tab_row(self, tab_id: str) -> Gtk.Box:
         meta = TAB_METADATA.get(tab_id, {})
@@ -627,7 +572,7 @@ class SettingsView(Gtk.Box):
 
     def _on_add_nytimes_card_clicked(self, widget):
         parent_win = self.get_root()
-        
+
         def on_login_success(user_data):
             AccountManager.get_instance().add_auth_card(
                 provider="nytimes",
@@ -645,7 +590,6 @@ class SettingsView(Gtk.Box):
     def _on_reset_tab_order_clicked(self, widget):
         if self.on_reset_tab_order_cb:
             self.on_reset_tab_order_cb()
-        self.reset_status_label.set_text("✓ Tab order reset to default: Chat, Messages, Tasks, Keep, Wordle")
+        default_names = ", ".join(TAB_METADATA[tid]["short_name"] for tid in DEFAULT_TAB_ORDER)
+        self.reset_status_label.set_text(f"✓ Tab order reset to default: {default_names}")
         self.reset_status_label.set_visible(True)
-
-

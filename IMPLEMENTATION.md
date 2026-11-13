@@ -1,4 +1,4 @@
-# Philotes Implementation Document (v5.3.1)
+# Philotes Implementation Document (v5.3.2)
 
 This document provides a comprehensive overview of the currently implemented architecture, design choices, component structures, and lessons learned during the development of **Philotes**.
 
@@ -97,11 +97,9 @@ Supported sub-applications:
   - **Active/Selected Tab**: Displays full-color icon (`icons/hicolor/<app>.svg`), visible text label, and inline unread count badge pill.
   - **Inactive/Unselected Tab**: Displays greyscale icon (`icons/greyscale/<app>.svg`), hides text label, and overlays unread badge directly over the top-right corner of the icon using `Gtk.Overlay`.
 
-### 2.6 Universal WebKit Image Paste Bridge (`philotes.clipboard_bridge`)
-- **WebKitGTK 6.0 Clipboard Fix**: WebKitGTK's native GTK platform clipboard implementation (`PasteboardGtk`) omits binary image streams from `ClipboardEvent.clipboardData` during native paste dispatch. `philotes.clipboard_bridge` intercepts paste key shortcuts (`Ctrl+V` and `Shift+Insert`) via `Gtk.EventControllerKey`.
-- **Gdk.Clipboard Extraction**: Asynchronously extracts image data (`Gdk.Texture` / PNG) from `Gdk.Clipboard`.
-- **DOM Synthetic Injection**: Base64 encodes PNG bytes and dispatches a synthetic `ClipboardEvent('paste')` populated with a `DataTransfer` holding a web `File` object (`pasted_image.png`) directly into the active editable element.
-- **Universal Default Activation**: Enabled by default across all sub-applications via `enable_image_paste(self.web_view)`.
+### 2.6 Native WebKitGTK 6.0 Clipboard Integration
+- **Native Clipboard & Image Paste**: WebKitGTK 6.0 (`2.54+`) natively bridges binary image streams (`Gdk.Texture` / PNG) from `Gdk.Clipboard` into DOM `ClipboardEvent.clipboardData` on `Ctrl+V` and `Shift+Insert`.
+- **WebKit Settings Configuration**: Enabled across all sub-applications via `self.settings.set_javascript_can_access_clipboard(True)` in `BaseSubApp._init_webkit_settings()`.
 
 ### 2.7 Service Pool Tab Availability & Memory Lifecycle
 - **App-Wide Availability via `SettingsManager`**:

@@ -10,25 +10,10 @@ from gi.repository import Gtk, Gdk, GLib, GObject
 from philotes.process_utils import set_process_name
 from philotes.config import (
     APP_NAME,
-    ICON_HICOLOR_CHAT,
-    ICON_GREYSCALE_CHAT,
-    ICON_HICOLOR_MSGS,
-    ICON_GREYSCALE_MSGS,
-    ICON_HICOLOR_WORDLE,
-    ICON_GREYSCALE_WORDLE,
-    ICON_HICOLOR_KEEP,
-    ICON_GREYSCALE_KEEP,
-    ICON_HICOLOR_TASKS,
-    ICON_GREYSCALE_TASKS,
     ICON_HICOLOR_PHILOTES,
-    ICON_GREYSCALE_PHILOTES,
     THEME_CSS_PATH,
 )
-from philotes.subapps.philo_chat import PhiloChatApp
-from philotes.subapps.philo_msgs import PhiloMsgsApp
-from philotes.subapps.philo_wordle import PhiloWordleApp
-from philotes.subapps.philo_keep import PhiloKeepApp
-from philotes.subapps.philo_tasks import PhiloTasksApp
+from philotes.subapps import SUBAPP_CLASSES
 from philotes.account_manager import AccountManager
 from philotes.settings_manager import SettingsManager, TAB_METADATA
 from philotes.views.settings_view import SettingsView
@@ -46,11 +31,15 @@ class PhilotesWindow(Gtk.ApplicationWindow):
         self.double_click_time_ms = settings_mgr.get_system_double_click_time()
         self.ipc_handles = {}
 
-        self.chat_app = None
-        self.msgs_app = None
-        self.wordle_app = None
-        self.keep_app = None
-        self.tasks_app = None
+        self.tab_states = {
+            tab_id: {
+                "app": None,
+                "unread_count": 0,
+                "selected_title": None,
+                "completed": True,
+            }
+            for tab_id in TAB_METADATA
+        }
 
         total_cards = settings_mgr.accounts.get_total_card_count()
         enabled_tabs = [t for t in self.tab_order if settings_mgr.is_tab_enabled(t)]
@@ -60,15 +49,6 @@ class PhilotesWindow(Gtk.ApplicationWindow):
             self.current_tab = "settings"
         else:
             self.current_tab = enabled_tabs[0]
-
-        self.unread_chat_count = 0
-        self.unread_msgs_count = 0
-        self.unread_keep_count = 0
-        self.unread_tasks_count = 0
-        self.chat_selected_title = None
-        self.msgs_selected_title = None
-        self.wordle_completed = True
-        self.wordle_selected_title = None
 
         self._load_theme()
 
@@ -86,62 +66,8 @@ class PhilotesWindow(Gtk.ApplicationWindow):
         self.tab_buttons = {}
         self._tab_ui_descriptors = {}
 
-        self._build_tab_button(
-            tab_id="chat",
-            label_text="Chat",
-            icon_active=ICON_HICOLOR_CHAT,
-            icon_inactive=ICON_GREYSCALE_CHAT,
-            on_clicked_cb=self._on_chat_tab_clicked,
-            unread_count_fn=lambda: self.unread_chat_count,
-        )
-        self._build_tab_button(
-            tab_id="msgs",
-            label_text="Messages",
-            icon_active=ICON_HICOLOR_MSGS,
-            icon_inactive=ICON_GREYSCALE_MSGS,
-            on_clicked_cb=self._on_msgs_tab_clicked,
-            unread_count_fn=lambda: self.unread_msgs_count,
-        )
-        self._build_tab_button(
-            tab_id="tasks",
-            label_text="Tasks",
-            icon_active=ICON_HICOLOR_TASKS,
-            icon_inactive=ICON_GREYSCALE_TASKS,
-            on_clicked_cb=self._on_tasks_tab_clicked,
-        )
-        self._build_tab_button(
-            tab_id="keep",
-            label_text="Keep",
-            icon_active=ICON_HICOLOR_KEEP,
-            icon_inactive=ICON_GREYSCALE_KEEP,
-            on_clicked_cb=self._on_keep_tab_clicked,
-        )
-        self._build_tab_button(
-            tab_id="wordle",
-            label_text="Wordle",
-            icon_active=ICON_HICOLOR_WORDLE,
-            icon_inactive=ICON_GREYSCALE_WORDLE,
-            on_clicked_cb=self._on_wordle_tab_clicked,
-            badge_style="dot",
-            fallback_icon="wayland",
-            custom_overlay_fn=lambda: not self.wordle_completed,
-        )
-
-        self._subapp_classes = {
-            "chat": PhiloChatApp,
-            "msgs": PhiloMsgsApp,
-            "tasks": PhiloTasksApp,
-            "keep": PhiloKeepApp,
-            "wordle": PhiloWordleApp,
-        }
-
-        self.tab_loaders = {
-            "chat": self._init_chat_view,
-            "msgs": self._init_msgs_view,
-            "tasks": self._init_tasks_view,
-            "keep": self._init_keep_view,
-            "wordle": self._init_wordle_view,
-        }
+        for tab_id, meta in TAB_METADATA.items():
+            self._build_tab_button(tab_id, meta)
 
         for tab_id in self.tab_order:
             if tab_id in self.tab_buttons:
@@ -166,7 +92,7 @@ class PhilotesWindow(Gtk.ApplicationWindow):
         self.settings_button.connect("clicked", self._on_settings_tab_clicked)
         self.settings_button.set_halign(Gtk.Align.END)
         self.settings_button.set_valign(Gtk.Align.CENTER)
-        
+
         settings_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         settings_box.set_halign(Gtk.Align.CENTER)
         settings_box.set_valign(Gtk.Align.CENTER)
@@ -193,11 +119,10 @@ class PhilotesWindow(Gtk.ApplicationWindow):
         self.stack.set_hexpand(True)
         self.stack.set_vexpand(True)
         root_vbox.append(self.stack)
-        self.set_child(root_vbox)
 
-        for tab_id, loader in self.tab_loaders.items():
+        for tab_id in TAB_METADATA:
             if settings_mgr.is_tab_enabled(tab_id):
-                loader()
+                self._init_tab_view(tab_id)
 
         self.settings_view = SettingsView(
             on_accounts_changed_cb=self._on_accounts_changed,
@@ -205,25 +130,17 @@ class PhilotesWindow(Gtk.ApplicationWindow):
             on_tab_toggled_cb=self._on_tab_toggled,
         )
         self.stack.add_named(self.settings_view, "settings")
-        
+
         self.stack.set_visible_child_name(self.current_tab)
         self._update_tab_ui()
         self._update_header_title()
 
-    def _build_tab_button(
-        self,
-        tab_id: str,
-        label_text: str,
-        icon_active,
-        icon_inactive,
-        on_clicked_cb,
-        unread_count_fn=None,
-        badge_style: str = "count",
-        fallback_icon: str = None,
-        custom_overlay_fn=None,
-    ) -> Gtk.Button:
+    def _build_tab_button(self, tab_id: str, meta: dict) -> Gtk.Button:
+        badge_style = meta.get("badge_style")
+        has_unread = meta.get("has_unread", False)
+
         tab_button = Gtk.Button()
-        tab_button.connect("clicked", on_clicked_cb)
+        tab_button.connect("clicked", lambda _w, tid=tab_id: self._on_tab_clicked(tid))
 
         tab_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         tab_box.set_halign(Gtk.Align.CENTER)
@@ -234,26 +151,31 @@ class PhilotesWindow(Gtk.ApplicationWindow):
         icon_img.add_css_class("tab-icon-img")
         overlay.set_child(icon_img)
 
+        overlay_badge = None
+        badge = None
+
         if badge_style == "dot":
             overlay_badge = Gtk.Box()
             overlay_badge.add_css_class("badge-blue-dot")
             overlay_badge.set_visible(False)
-            badge = None
-        else:
+            overlay_badge.set_halign(Gtk.Align.END)
+            overlay_badge.set_valign(Gtk.Align.START)
+            overlay.add_overlay(overlay_badge)
+        elif badge_style == "count":
             overlay_badge = Gtk.Label(label="")
             overlay_badge.add_css_class("badge")
             overlay_badge.add_css_class("badge-overlay")
+            overlay_badge.set_halign(Gtk.Align.END)
+            overlay_badge.set_valign(Gtk.Align.START)
+            overlay.add_overlay(overlay_badge)
+
             badge = Gtk.Label(label="")
             badge.add_css_class("badge")
             badge.add_css_class("badge-hidden")
             badge.set_halign(Gtk.Align.CENTER)
             badge.set_valign(Gtk.Align.CENTER)
 
-        overlay_badge.set_halign(Gtk.Align.END)
-        overlay_badge.set_valign(Gtk.Align.START)
-        overlay.add_overlay(overlay_badge)
-
-        label = Gtk.Label(label=label_text)
+        label = Gtk.Label(label=meta.get("short_name", tab_id.capitalize()))
         label.add_css_class("tab-label")
 
         tab_box.append(overlay)
@@ -261,16 +183,6 @@ class PhilotesWindow(Gtk.ApplicationWindow):
         if badge is not None:
             tab_box.append(badge)
         tab_button.set_child(tab_box)
-
-        # Preserve instance attributes for backward compatibility
-        setattr(self, f"{tab_id}_tab_button", tab_button)
-        setattr(self, f"{tab_id}_tab_box", tab_box)
-        setattr(self, f"{tab_id}_overlay", overlay)
-        setattr(self, f"{tab_id}_icon_img", icon_img)
-        setattr(self, f"{tab_id}_overlay_badge", overlay_badge)
-        setattr(self, f"{tab_id}_label", label)
-        if badge is not None:
-            setattr(self, f"{tab_id}_badge", badge)
 
         self.tab_buttons[tab_id] = tab_button
 
@@ -280,15 +192,14 @@ class PhilotesWindow(Gtk.ApplicationWindow):
             "label": label,
             "badge": badge,
             "overlay_badge": overlay_badge,
-            "icon_active": icon_active,
-            "icon_inactive": icon_inactive,
+            "icon_active": meta.get("icon_active"),
+            "icon_inactive": meta.get("icon_inactive"),
+            "fallback_icon": meta.get("fallback_icon"),
         }
-        if unread_count_fn is not None:
-            descriptor["unread_count"] = unread_count_fn
-        if fallback_icon is not None:
-            descriptor["fallback_icon"] = fallback_icon
-        if custom_overlay_fn is not None:
-            descriptor["custom_overlay"] = custom_overlay_fn
+        if has_unread:
+            descriptor["unread_count"] = lambda tid=tab_id: self.tab_states[tid]["unread_count"]
+        if badge_style == "dot":
+            descriptor["custom_overlay"] = lambda tid=tab_id: not self.tab_states[tid]["completed"]
 
         self._tab_ui_descriptors[tab_id] = descriptor
         return tab_button
@@ -308,7 +219,7 @@ class PhilotesWindow(Gtk.ApplicationWindow):
     def _init_tab_view(self, tab_id: str) -> bool:
         """
         Unified view initializer for any sub-application tab.
-        Tears down any previously mounted instance (stopping DOM timers and closing
+        Tears down any previously mounted instance (removing UserScripts and closing
         IPC pipes) before mounting either a SplashView or a fresh sub-app WebView.
         """
         self._unload_tab(tab_id, collect_gc=False)
@@ -330,46 +241,32 @@ class PhilotesWindow(Gtk.ApplicationWindow):
 
         profile_id = active_card.get("profile_dir")
         username = active_card.get("username")
-        if hasattr(self, f"unread_{tab_id}_count"):
-            setattr(self, f"unread_{tab_id}_count", active_card.get("unread_count", 0))
+        if meta.get("has_unread"):
+            self.tab_states[tab_id]["unread_count"] = active_card.get("unread_count", 0)
 
         read_fd, write_fd = os.pipe()
-        app_cls = self._subapp_classes[tab_id]
+        app_cls = SUBAPP_CLASSES[tab_id]
         app_instance = app_cls(ipc_write_fd=write_fd, profile_id=profile_id, username=username)
-        setattr(self, f"{tab_id}_app", app_instance)
+        self.tab_states[tab_id]["app"] = app_instance
 
         self.stack.add_named(app_instance.get_widget(), tab_id)
         watch_id = GLib.io_add_watch(read_fd, GLib.IO_IN, self._on_ipc_data_received)
         self.ipc_handles[tab_id] = (read_fd, watch_id)
         return True
 
-    def _init_chat_view(self):
-        return self._init_tab_view("chat")
-
-    def _init_msgs_view(self):
-        return self._init_tab_view("msgs")
-
-    def _init_wordle_view(self):
-        return self._init_tab_view("wordle")
-
-    def _init_keep_view(self):
-        return self._init_tab_view("keep")
-
-    def _init_tasks_view(self):
-        return self._init_tab_view("tasks")
-
     def get_tab_app(self, tab_id: str):
         if tab_id == "settings":
             return getattr(self, "settings_view", None)
-        return getattr(self, f"{tab_id}_app", None)
+        state = self.tab_states.get(tab_id)
+        return state["app"] if state else None
 
     def _on_accounts_changed(self):
         settings_mgr = SettingsManager.get_instance()
-        for tab_id, loader in self.tab_loaders.items():
+        for tab_id in TAB_METADATA:
             if settings_mgr.is_tab_enabled(tab_id):
-                loader()
+                self._init_tab_view(tab_id)
 
-        if self.current_tab in self.tab_loaders:
+        if self.current_tab in TAB_METADATA:
             if settings_mgr.is_tab_enabled(self.current_tab):
                 self.stack.set_visible_child_name(self.current_tab)
             else:
@@ -379,29 +276,23 @@ class PhilotesWindow(Gtk.ApplicationWindow):
         self._update_tab_ui()
         self._update_header_title()
 
-    def _load_tab(self, tab_id: str):
-        if loader := self.tab_loaders.get(tab_id):
-            loader()
-
     def _unload_tab(self, tab_id: str, collect_gc: bool = True):
         self._cleanup_ipc_handle(tab_id)
-        app = self.get_tab_app(tab_id)
-        if app:
+        state = self.tab_states.get(tab_id)
+        if state and state["app"]:
             try:
-                app.cleanup()
+                state["app"].cleanup()
             except Exception as e:
                 sys.stderr.write(f"[Philotes] Error cleaning up {tab_id} app: {e}\n")
-            setattr(self, f"{tab_id}_app", None)
+            state["app"] = None
 
         if existing := self.stack.get_child_by_name(tab_id):
             self.stack.remove(existing)
 
-        if hasattr(self, f"unread_{tab_id}_count"):
-            setattr(self, f"unread_{tab_id}_count", 0)
-        if hasattr(self, f"{tab_id}_selected_title"):
-            setattr(self, f"{tab_id}_selected_title", None)
-        if tab_id == "wordle":
-            self.wordle_completed = True
+        if state:
+            state["unread_count"] = 0
+            state["selected_title"] = None
+            state["completed"] = True
 
         if collect_gc:
             import gc
@@ -409,20 +300,14 @@ class PhilotesWindow(Gtk.ApplicationWindow):
 
     def _on_tab_toggled(self, tab_id: str, is_enabled: bool):
         if is_enabled:
-            # 1. Load for the first time in the background
-            self._load_tab(tab_id)
-            # 2. Make tab button available in the tabs bar
+            self._init_tab_view(tab_id)
             if tab_id in self.tab_buttons:
                 self.tab_buttons[tab_id].set_visible(True)
-            # 3. Position the tab button in the top bar in the same place that it used to be
             self._reorder_tabs_ui()
         else:
-            # 1. Tab should no longer be available in the tabs bar
             if tab_id in self.tab_buttons:
                 self.tab_buttons[tab_id].set_visible(False)
-            # 2. Memory should be released
             self._unload_tab(tab_id)
-            # 3. If currently selected tab was disabled, redirect away
             if self.current_tab == tab_id:
                 settings_mgr = SettingsManager.get_instance()
                 enabled = [t for t in self.tab_order if settings_mgr.is_tab_enabled(t)]
@@ -467,33 +352,38 @@ class PhilotesWindow(Gtk.ApplicationWindow):
                     msg = json.loads(line)
                     msg_type = msg.get("type")
                     app_name = msg.get("app")
+                    state = self.tab_states.get(app_name)
 
-                    if msg_type in ("unread_count", "status_update", "title_update"):
-                        if "count" in msg:
-                            setattr(self, f"unread_{app_name}_count", msg.get("count", 0))
+                    if msg_type in ("unread_count", "status_update", "title_update") and state is not None:
+                        if "count" in msg and TAB_METADATA.get(app_name, {}).get("has_unread"):
+                            state["unread_count"] = msg.get("count", 0)
 
-                        if "completed" in msg and app_name == "wordle":
-                            self.wordle_completed = msg.get("completed", False)
+                        if "completed" in msg:
+                            state["completed"] = msg.get("completed", False)
 
                         if "title" in msg:
-                            setattr(self, f"{app_name}_selected_title", msg.get("title"))
+                            state["selected_title"] = msg.get("title")
 
                         GLib.idle_add(self._update_tab_ui)
                         GLib.idle_add(self._update_header_title)
-                    elif msg_type == "auth_error" and app_name == "wordle":
+                    elif msg_type == "auth_error" and TAB_METADATA.get(app_name, {}).get("provider") == "nytimes":
                         reason = msg.get("reason")
                         err_msg = (
                             "No appropriate NYTimes Auth Card found in Service Pool."
                             if reason == "no_auth_card"
                             else "Your NYTimes Authorization does not include a valid subscription."
                         )
-                        GLib.idle_add(lambda: self._redirect_to_settings_with_error(err_msg))
+                        GLib.idle_add(
+                            lambda msg_str=err_msg: self._redirect_to_settings_with_error(msg_str, category="nytimes")
+                        )
             except Exception as e:
                 sys.stderr.write(f"[Philotes] IPC read parse error: {e}\n")
         return True
 
-    def _redirect_to_settings_with_error(self, err_msg):
+    def _redirect_to_settings_with_error(self, err_msg, category: str = None):
         self._on_settings_tab_clicked()
+        if category and hasattr(self.settings_view, "_select_category"):
+            self.settings_view._select_category(category)
         self.settings_view.show_alert_message(err_msg)
 
     def _switch_to_tab(self, tab_id: str):
@@ -502,34 +392,27 @@ class PhilotesWindow(Gtk.ApplicationWindow):
         self._update_tab_ui()
         self._update_header_title()
 
-    def _on_chat_tab_clicked(self, widget=None):
-        self._switch_to_tab("chat")
+    def _on_tab_clicked(self, tab_id: str):
+        meta = TAB_METADATA.get(tab_id, {})
+        if meta.get("provider") == "nytimes":
+            active_card = AccountManager.get_instance().get_active_card("nytimes")
+            if active_card is None:
+                self._redirect_to_settings_with_error(
+                    "No appropriate NYTimes Auth Card found in Service Pool.",
+                    category="nytimes",
+                )
+                return
+            if not active_card.get("subscribed", True):
+                self._redirect_to_settings_with_error(
+                    "Your NYTimes Authorization does not include a valid subscription.",
+                    category="nytimes",
+                )
+                return
+            self.settings_view.show_alert_message(None)
+            if self.get_tab_app(tab_id) is None:
+                self._init_tab_view(tab_id)
 
-    def _on_msgs_tab_clicked(self, widget=None):
-        self._switch_to_tab("msgs")
-
-    def _on_keep_tab_clicked(self, widget=None):
-        self._switch_to_tab("keep")
-
-    def _on_tasks_tab_clicked(self, widget=None):
-        self._switch_to_tab("tasks")
-
-    def _on_wordle_tab_clicked(self, widget=None):
-        active_card = AccountManager.get_instance().get_active_card("nytimes")
-        if active_card is None:
-            self._on_settings_tab_clicked()
-            self.settings_view.show_alert_message("No appropriate NYTimes Auth Card found in Service Pool.")
-            return
-
-        if not active_card.get("subscribed", True):
-            self._on_settings_tab_clicked()
-            self.settings_view.show_alert_message("Your NYTimes Authorization does not include a valid subscription.")
-            return
-
-        self.settings_view.show_alert_message(None)
-        if self.wordle_app is None:
-            self._init_wordle_view()
-        self._switch_to_tab("wordle")
+        self._switch_to_tab(tab_id)
 
     def _on_settings_tab_clicked(self, widget=None):
         self._switch_to_tab("settings")
@@ -537,7 +420,8 @@ class PhilotesWindow(Gtk.ApplicationWindow):
     def _update_header_title(self):
         meta = TAB_METADATA.get(self.current_tab, {})
         tab_name = meta.get("short_name", self.current_tab.capitalize())
-        selected_title = getattr(self, f"{self.current_tab}_selected_title", None)
+        state = self.tab_states.get(self.current_tab)
+        selected_title = state["selected_title"] if state else None
 
         if selected_title:
             full_title = f"Philotes | {tab_name} | {selected_title}"
@@ -635,8 +519,8 @@ class PhilotesWindow(Gtk.ApplicationWindow):
         app = self.get_tab_app(tab_id)
         if app and hasattr(app, "reload"):
             app.reload()
-        else:
-            self._load_tab(tab_id)
+        elif tab_id in TAB_METADATA:
+            self._init_tab_view(tab_id)
 
     def _on_tab_drag_prepare(self, source, x, y, tab_id):
         # Only allow dragging when the tab is currently selected/active
@@ -744,7 +628,7 @@ class PhilotesWindow(Gtk.ApplicationWindow):
 def main():
     set_process_name(APP_NAME)
     app = Gtk.Application(application_id="com.philotes.app")
-    
+
     def on_activate(gtk_app):
         win = PhilotesWindow(gtk_app)
         win.present()

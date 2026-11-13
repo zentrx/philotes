@@ -1,24 +1,22 @@
 import json
 import sys
 from pathlib import Path
-from philotes.config import CONFIG_DIR
+from philotes.config import (
+    CONFIG_DIR,
+    ICON_HICOLOR_CHAT,
+    ICON_GREYSCALE_CHAT,
+    ICON_HICOLOR_MSGS,
+    ICON_GREYSCALE_MSGS,
+    ICON_HICOLOR_TASKS,
+    ICON_GREYSCALE_TASKS,
+    ICON_HICOLOR_KEEP,
+    ICON_GREYSCALE_KEEP,
+    ICON_HICOLOR_WORDLE,
+    ICON_GREYSCALE_WORDLE,
+)
 from philotes.account_manager import AccountManager
 
 SETTINGS_FILE = CONFIG_DIR / "settings.json"
-
-DEFAULT_TAB_ORDER = ["chat", "msgs", "tasks", "keep", "wordle"]
-ALL_VALID_TABS = ["chat", "msgs", "tasks", "keep", "wordle"]
-
-SERVICE_POOLS = {
-    "google": {
-        "title": "Google Service Logins",
-        "tabs": ["chat", "msgs", "tasks", "keep"],
-    },
-    "nytimes": {
-        "title": "New York Times Service Logins",
-        "tabs": ["wordle"],
-    },
-}
 
 TAB_METADATA = {
     "chat": {
@@ -26,30 +24,80 @@ TAB_METADATA = {
         "name": "Google Chat",
         "short_name": "Chat",
         "provider": "google",
+        "icon_active": ICON_HICOLOR_CHAT,
+        "icon_inactive": ICON_GREYSCALE_CHAT,
+        "badge_style": "count",
+        "has_unread": True,
     },
     "msgs": {
         "id": "msgs",
         "name": "Google Messages",
         "short_name": "Messages",
         "provider": "google",
+        "icon_active": ICON_HICOLOR_MSGS,
+        "icon_inactive": ICON_GREYSCALE_MSGS,
+        "badge_style": "count",
+        "has_unread": True,
     },
     "tasks": {
         "id": "tasks",
         "name": "Google Tasks",
         "short_name": "Tasks",
         "provider": "google",
+        "icon_active": ICON_HICOLOR_TASKS,
+        "icon_inactive": ICON_GREYSCALE_TASKS,
+        "badge_style": None,
+        "has_unread": False,
     },
     "keep": {
         "id": "keep",
         "name": "Google Keep",
         "short_name": "Keep",
         "provider": "google",
+        "icon_active": ICON_HICOLOR_KEEP,
+        "icon_inactive": ICON_GREYSCALE_KEEP,
+        "badge_style": None,
+        "has_unread": False,
     },
     "wordle": {
         "id": "wordle",
         "name": "Wordle & NYT Games",
         "short_name": "Wordle",
         "provider": "nytimes",
+        "icon_active": ICON_HICOLOR_WORDLE,
+        "icon_inactive": ICON_GREYSCALE_WORDLE,
+        "badge_style": "dot",
+        "fallback_icon": "wayland",
+        "has_unread": False,
+    },
+}
+
+DEFAULT_TAB_ORDER = list(TAB_METADATA.keys())
+ALL_VALID_TABS = list(TAB_METADATA.keys())
+
+SERVICE_POOLS = {
+    "google": {
+        "title": "Google Service Logins",
+        "short_title": "Google",
+        "description": (
+            "GCP OAuth 2.0 PKCE authentication for Google Chat, Google Messages, "
+            "Google Keep, Google Tasks, and Workspace services."
+        ),
+        "tabs_description": "Toggle background memory mounting for individual Google services.",
+        "cards_title": "Google Auth Cards",
+        "cards_description": "Active card is illuminated. Exactly one card is active per provider pool.",
+        "add_button_label": "+ Add Google Auth Card",
+        "tabs": [tid for tid, meta in TAB_METADATA.items() if meta.get("provider") == "google"],
+    },
+    "nytimes": {
+        "title": "New York Times Service Logins",
+        "short_title": "NYTimes",
+        "description": "Authentication & Subscription management for NYTimes Wordle and Games services.",
+        "tabs_description": "Toggle background memory mounting for individual NYTimes services.",
+        "cards_title": "NYTimes Auth Cards",
+        "cards_description": "Manage New York Times authentication and Games subscription status.",
+        "add_button_label": "+ Add NYTimes Auth Card",
+        "tabs": [tid for tid, meta in TAB_METADATA.items() if meta.get("provider") == "nytimes"],
     },
 }
 
@@ -99,32 +147,10 @@ class SettingsManager:
         except Exception as e:
             sys.stderr.write(f"[Philotes SettingsManager] Error saving settings.json: {e}\n")
 
-    def get_tab_order(self) -> list:
-        """
-        Returns the sanitized and validated tab order.
-        Guarantees all known valid tabs are present, filters unknown tabs,
-        and avoids duplicate entries. Falls back to DEFAULT_TAB_ORDER if empty.
-        """
-        raw_order = self._settings.get("tab_order")
-        if not isinstance(raw_order, list):
+    def _validate_tab_order(self, order) -> list:
+        if not isinstance(order, list):
             return list(DEFAULT_TAB_ORDER)
 
-        validated = []
-        for tab_id in raw_order:
-            if tab_id in ALL_VALID_TABS and tab_id not in validated:
-                validated.append(tab_id)
-
-        # Append any valid tabs that were missing
-        for tab_id in DEFAULT_TAB_ORDER:
-            if tab_id not in validated:
-                validated.append(tab_id)
-
-        return validated
-
-    def set_tab_order(self, order: list):
-        """
-        Validates and saves the tab order to settings.json.
-        """
         validated = []
         for tab_id in order:
             if tab_id in ALL_VALID_TABS and tab_id not in validated:
@@ -134,7 +160,21 @@ class SettingsManager:
             if tab_id not in validated:
                 validated.append(tab_id)
 
-        self._settings["tab_order"] = validated
+        return validated
+
+    def get_tab_order(self) -> list:
+        """
+        Returns the sanitized and validated tab order.
+        Guarantees all known valid tabs are present, filters unknown tabs,
+        and avoids duplicate entries. Falls back to DEFAULT_TAB_ORDER if empty.
+        """
+        return self._validate_tab_order(self._settings.get("tab_order"))
+
+    def set_tab_order(self, order: list):
+        """
+        Validates and saves the tab order to settings.json.
+        """
+        self._settings["tab_order"] = self._validate_tab_order(order)
         self._save_settings()
 
     def reset_tab_order(self) -> list:
@@ -151,8 +191,6 @@ class SettingsManager:
         Defaults to all valid tabs if not explicitly configured in settings.json.
         """
         raw = self._settings.get("enabled_tabs")
-        if raw is None:
-            return list(ALL_VALID_TABS)
         if isinstance(raw, list):
             return [t for t in raw if t in ALL_VALID_TABS]
         return list(ALL_VALID_TABS)
@@ -370,4 +408,3 @@ class SettingsManager:
 def init_system_theme_sync() -> bool:
     """Convenience helper for main app and subprocesses to synchronize GTK with system theme."""
     return SettingsManager.get_instance().sync_system_theme_to_gtk()
-
