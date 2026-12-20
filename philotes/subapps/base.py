@@ -1,13 +1,14 @@
 import os
 import re
 import json
+import webbrowser
 import urllib.parse
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 gi.require_version("WebKit", "6.0")
-from gi.repository import Gtk, Gdk, WebKit
+from gi.repository import Gtk, Gdk, Gio, WebKit
 
 from philotes.config import USER_AGENT
 from philotes.process_utils import set_process_name
@@ -223,6 +224,8 @@ class BaseSubApp:
 
     ENABLE_MEDIA_STREAM: bool = True
     DISABLE_CSS_SCROLL_ANCHORING: bool = False
+    OPEN_EXTERNAL_LINKS_IN_BROWSER: bool = False
+    ALLOWED_INTERNAL_HOSTS: tuple[str, ...] = ()
     USER_STYLESHEETS: tuple[str, ...] = ()
     DOM_EXTRACT_JS: str | None = None
 
@@ -323,6 +326,7 @@ class BaseSubApp:
 
     def _init_signals(self):
         self.web_view.connect("create", self._on_create_window)
+        self.web_view.connect("decide-policy", self._on_decide_policy)
         self.web_view.connect("notify::title", self._on_title_changed)
         self.web_view.connect("load-changed", self._on_load_changed)
         self.web_view.connect("load-failed", self._on_load_failed)
@@ -429,12 +433,79 @@ class BaseSubApp:
         print(f"{self.SUBAPP_NAME}: load failed for {failing_uri}: {error.message}", flush=True)
         return False
 
+    def _unwrap_redirect_uri(self, uri: str) -> str:
+        try:
+            parsed = urllib.parse.urlparse(uri)
+            if parsed.hostname in ("www.google.com", "google.com") and parsed.path == "/url":
+                qs = urllib.parse.parse_qs(parsed.query)
+                target = (qs.get("q") or qs.get("url") or [None])[0]
+                if target and target.startswith(("http://", "https://")):
+                    return target
+        except Exception:
+            pass
+        return uri
+
+    def _open_uri_in_default_browser(self, uri: str):
+        target_uri = self._unwrap_redirect_uri(uri)
+        print(f"{self.SUBAPP_NAME}: opening external link in default browser ({target_uri})", flush=True)
+        try:
+            Gio.AppInfo.launch_default_for_uri(target_uri, None)
+        except Exception:
+            try:
+                webbrowser.open(target_uri)
+            except Exception as e:
+                print(f"{self.SUBAPP_NAME}: failed to open external link ({target_uri}): {e}", flush=True)
+
+    def _is_internal_uri(self, uri: str) -> bool:
+        if not self.ALLOWED_INTERNAL_HOSTS:
+            return False
+        try:
+            parsed = urllib.parse.urlparse(uri)
+            host = (parsed.hostname or "").lower()
+            if host in ("www.google.com", "google.com") and parsed.path == "/url":
+                return False
+            return any(host == allowed or host.endswith(f".{allowed}") for allowed in self.ALLOWED_INTERNAL_HOSTS)
+        except Exception:
+            return False
+
+    def _on_decide_policy(self, web_view, decision, decision_type):
+        if not self.OPEN_EXTERNAL_LINKS_IN_BROWSER:
+            return False
+
+        if decision_type == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION:
+            nav_action = decision.get_navigation_action()
+            request = nav_action.get_request() if nav_action else None
+            uri = request.get_uri() if request else None
+            if uri and uri.startswith(("http://", "https://")):
+                decision.ignore()
+                self._open_uri_in_default_browser(uri)
+                return True
+
+        elif decision_type == WebKit.PolicyDecisionType.NAVIGATION_ACTION:
+            nav_action = decision.get_navigation_action()
+            if (
+                nav_action
+                and nav_action.get_navigation_type() == WebKit.NavigationType.LINK_CLICKED
+                and nav_action.is_user_gesture()
+            ):
+                request = nav_action.get_request()
+                uri = request.get_uri() if request else None
+                if uri and uri.startswith(("http://", "https://")) and not self._is_internal_uri(uri):
+                    decision.ignore()
+                    self._open_uri_in_default_browser(uri)
+                    return True
+
+        return False
+
     def _on_create_window(self, web_view, navigation_action):
         request = navigation_action.get_request()
         uri = request.get_uri() if request else None
         if uri:
-            print(f"{self.SUBAPP_NAME}: redirecting popup to main view ({uri})", flush=True)
-            web_view.load_uri(uri)
+            if self.OPEN_EXTERNAL_LINKS_IN_BROWSER and uri.startswith(("http://", "https://")):
+                self._open_uri_in_default_browser(uri)
+            else:
+                print(f"{self.SUBAPP_NAME}: redirecting popup to main view ({uri})", flush=True)
+                web_view.load_uri(uri)
         return None
 
     def _parse_selected_title(self, raw_title: str) -> str | None:

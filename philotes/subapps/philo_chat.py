@@ -61,6 +61,8 @@ class PhiloChatApp(GoogleSubApp):
     SERVICE_LOGIN_SERVICE = "mail"
     ALWAYS_USE_SERVICE_LOGIN = True
     DISABLE_CSS_SCROLL_ANCHORING = True
+    OPEN_EXTERNAL_LINKS_IN_BROWSER = True
+    ALLOWED_INTERNAL_HOSTS = ("chat.google.com", "accounts.google.com")
 
     TITLE_SUFFIXES = (" - Google Chat", " - Chat")
     TITLE_PREFIXES = ("Google Chat - ", "Chat - ")
