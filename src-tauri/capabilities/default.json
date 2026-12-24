@@ -1,0 +1,7 @@
+{
+  "identifier": "default",
+  "description": "Local shell-only permissions; external tool webviews have zero Tauri IPC access.",
+  "local": true,
+  "webviews": ["shell"],
+  "permissions": ["core:default"]
+}

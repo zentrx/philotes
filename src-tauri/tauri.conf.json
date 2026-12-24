@@ -1,0 +1,15 @@
+{
+  "productName": "Philotes",
+  "version": "6.0.0",
+  "identifier": "com.philotes.app",
+  "build": {
+    "frontendDist": "frontend"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": []
+  },
+  "bundle": {
+    "active": false
+  }
+}

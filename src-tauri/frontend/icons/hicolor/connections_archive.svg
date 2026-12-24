@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="64" height="64" viewBox="0 0 64 64" version="1.1" xmlns="http://www.w3.org/2000/svg">
+  <!-- Main rounded Connections board frame -->
+  <rect x="3" y="3" width="50" height="50" rx="8" fill="#27272a" />
+
+  <!-- Row 1: Connections Yellow (#f9df6d) -->
+  <rect x="6" y="6" width="13" height="9.5" rx="2" fill="#f9df6d" />
+  <rect x="21.5" y="6" width="13" height="9.5" rx="2" fill="#f9df6d" />
+  <rect x="37" y="6" width="13" height="9.5" rx="2" fill="#f9df6d" />
+
+  <!-- Row 2: Connections Green (#a0c35a) -->
+  <rect x="6" y="17.5" width="13" height="9.5" rx="2" fill="#a0c35a" />
+  <rect x="21.5" y="17.5" width="13" height="9.5" rx="2" fill="#a0c35a" />
+  <rect x="37" y="17.5" width="13" height="9.5" rx="2" fill="#a0c35a" />
+
+  <!-- Row 3: Connections Blue (#b0c4ef) -->
+  <rect x="6" y="29" width="13" height="9.5" rx="2" fill="#b0c4ef" />
+  <rect x="21.5" y="29" width="13" height="9.5" rx="2" fill="#b0c4ef" />
+  <rect x="37" y="29" width="13" height="9.5" rx="2" fill="#b0c4ef" />
+
+  <!-- Row 4: Connections Purple (#ba81c5) -->
+  <rect x="6" y="40.5" width="13" height="9.5" rx="2" fill="#ba81c5" />
+  <rect x="21.5" y="40.5" width="13" height="9.5" rx="2" fill="#ba81c5" />
+  <rect x="37" y="40.5" width="13" height="9.5" rx="2" fill="#ba81c5" />
+
+  <!-- Archive clock corner badge -->
+  <circle cx="46.5" cy="46.5" r="15.5" fill="#27272a" />
+  <circle cx="46.5" cy="46.5" r="12" fill="#ffffff" />
+  <path d="M 46.5,39.5 V 46.5 L 52,49.5" fill="none" stroke="#27272a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="64" height="64" viewBox="0 0 64 64" version="1.1" xmlns="http://www.w3.org/2000/svg">
+  <!-- Rounded 4x4 puzzle board frame -->
+  <rect x="0" y="0" width="64" height="64" rx="7" ry="7" fill="#3f3f46" />
+  <!-- Row 1: Yellow (#f9df6d) -->
+  <rect x="3.5" y="3.5" width="12" height="12" rx="2" ry="2" fill="#f9df6d" />
+  <rect x="18.5" y="3.5" width="12" height="12" rx="2" ry="2" fill="#f9df6d" />
+  <rect x="33.5" y="3.5" width="12" height="12" rx="2" ry="2" fill="#f9df6d" />
+  <rect x="48.5" y="3.5" width="12" height="12" rx="2" ry="2" fill="#f9df6d" />
+  <!-- Row 2: Green (#a0c35a) -->
+  <rect x="3.5" y="18.5" width="12" height="12" rx="2" ry="2" fill="#a0c35a" />
+  <rect x="18.5" y="18.5" width="12" height="12" rx="2" ry="2" fill="#a0c35a" />
+  <rect x="33.5" y="18.5" width="12" height="12" rx="2" ry="2" fill="#a0c35a" />
+  <rect x="48.5" y="18.5" width="12" height="12" rx="2" ry="2" fill="#a0c35a" />
+  <!-- Row 3: Blue (#b0c4ef) -->
+  <rect x="3.5" y="33.5" width="12" height="12" rx="2" ry="2" fill="#b0c4ef" />
+  <rect x="18.5" y="33.5" width="12" height="12" rx="2" ry="2" fill="#b0c4ef" />
+  <rect x="33.5" y="33.5" width="12" height="12" rx="2" ry="2" fill="#b0c4ef" />
+  <rect x="48.5" y="33.5" width="12" height="12" rx="2" ry="2" fill="#b0c4ef" />
+  <!-- Row 4: Purple (#ba81c5) -->
+  <rect x="3.5" y="48.5" width="12" height="12" rx="2" ry="2" fill="#ba81c5" />
+  <rect x="18.5" y="48.5" width="12" height="12" rx="2" ry="2" fill="#ba81c5" />
+  <rect x="33.5" y="48.5" width="12" height="12" rx="2" ry="2" fill="#ba81c5" />
+  <rect x="48.5" y="48.5" width="12" height="12" rx="2" ry="2" fill="#ba81c5" />
+</svg>

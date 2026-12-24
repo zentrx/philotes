@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="64" height="64" viewBox="0 0 64 64" version="1.1" xmlns="http://www.w3.org/2000/svg">
+  <!-- White calendar page center -->
+  <rect x="17" y="17" width="30" height="30" fill="#ffffff" />
+  <!-- Blue top and left frame -->
+  <path d="M 11,6 H 46 V 18 H 18 V 46 H 6 V 11 A 5,5 0 0 1 11,6 Z" fill="#4285f4" />
+  <!-- Deep blue top-right corner -->
+  <path d="M 46,6 H 53 A 5,5 0 0 1 58,11 V 18 H 46 Z" fill="#1967d2" />
+  <!-- Yellow right bar -->
+  <rect x="46" y="18" width="12" height="28" fill="#fbbc04" />
+  <!-- Green bottom bar -->
+  <rect x="18" y="46" width="28" height="12" fill="#34a853" />
+  <!-- Deep green bottom-left corner -->
+  <path d="M 6,46 H 18 V 58 H 11 A 5,5 0 0 1 6,53 Z" fill="#188038" />
+  <!-- Red folded bottom-right corner -->
+  <polygon points="46,46 58,46 46,58" fill="#ea4335" />
+  <!-- Crisp geometric "31" date numeral -->
+  <path d="M 24.75,26 C 25.45,24.4 27.05,23.5 29.05,23.5 C 31.45,23.5 32.75,25 32.75,27.2 C 32.75,29.5 31.25,31.2 28.75,31.5 H 27.45 L 29.05,31.6 C 31.85,31.9 33.25,33.7 33.25,36 C 33.25,38.6 31.45,40.5 28.75,40.5 C 26.55,40.5 24.95,39.4 24.25,37.8" fill="none" stroke="#1a73e8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M 36.75,26.2 L 39.75,24 V 40" fill="none" stroke="#1a73e8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

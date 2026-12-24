@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="64" height="64" viewBox="0 0 64 64" version="1.1" xmlns="http://www.w3.org/2000/svg">
+  <!-- Main rounded Connections board frame -->
+  <rect x="3" y="3" width="50" height="50" rx="8" fill="#71717a" />
+
+  <!-- Row 1: Light grey tiles -->
+  <rect x="6" y="6" width="13" height="9.5" rx="2" fill="#e4e4e7" />
+  <rect x="21.5" y="6" width="13" height="9.5" rx="2" fill="#e4e4e7" />
+  <rect x="37" y="6" width="13" height="9.5" rx="2" fill="#e4e4e7" />
+
+  <!-- Row 2: Medium grey tiles -->
+  <rect x="6" y="17.5" width="13" height="9.5" rx="2" fill="#b5b5b7" />
+  <rect x="21.5" y="17.5" width="13" height="9.5" rx="2" fill="#b5b5b7" />
+  <rect x="37" y="17.5" width="13" height="9.5" rx="2" fill="#b5b5b7" />
+
+  <!-- Row 3: Light grey tiles -->
+  <rect x="6" y="29" width="13" height="9.5" rx="2" fill="#e4e4e7" />
+  <rect x="21.5" y="29" width="13" height="9.5" rx="2" fill="#e4e4e7" />
+  <rect x="37" y="29" width="13" height="9.5" rx="2" fill="#e4e4e7" />
+
+  <!-- Row 4: Medium grey tiles -->
+  <rect x="6" y="40.5" width="13" height="9.5" rx="2" fill="#b5b5b7" />
+  <rect x="21.5" y="40.5" width="13" height="9.5" rx="2" fill="#b5b5b7" />
+  <rect x="37" y="40.5" width="13" height="9.5" rx="2" fill="#b5b5b7" />
+
+  <!-- Archive clock corner badge -->
+  <circle cx="46.5" cy="46.5" r="15.5" fill="#71717a" />
+  <circle cx="46.5" cy="46.5" r="12" fill="#e4e4e7" />
+  <path d="M 46.5,39.5 V 46.5 L 52,49.5" fill="none" stroke="#71717a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

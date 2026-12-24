@@ -1,0 +1,2556 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Philotes</title>
+    <style>
+      :root {
+        --bg: #141414;
+        --surface: #1c1c1c;
+        --surface-alt: #242424;
+        --surface-active: #2e2e2e;
+        --border: #303030;
+        --border-strong: #4a4a4a;
+        --text: #ececec;
+        --text-muted: #a6a6a6;
+        --text-dim: #767676;
+        --accent: #3b82f6;
+        --accent-soft: color-mix(in srgb, #3b82f6 14%, transparent);
+        --accent-fg: #ffffff;
+        --badge-bg: #2563eb;
+        --badge-fg: #ffffff;
+        --ok: #5ec269;
+        --warn: #e5b567;
+        --danger: #ef6b73;
+      }
+
+      :root[data-theme="light"] {
+        --bg: #f1f2f4;
+        --surface: #f8f9fa;
+        --surface-alt: #ffffff;
+        --surface-active: #e6e8ec;
+        --border: #d8dce2;
+        --border-strong: #b4bac4;
+        --text: #181a1f;
+        --text-muted: #525866;
+        --text-dim: #788091;
+        --accent: #2563eb;
+        --accent-soft: color-mix(in srgb, #2563eb 10%, transparent);
+        --accent-fg: #ffffff;
+        --badge-bg: #2563eb;
+        --badge-fg: #ffffff;
+        --ok: #257a36;
+        --warn: #94620e;
+        --danger: #c4314b;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Inter", "Cantarell", "Noto Sans", "Liberation Sans", sans-serif;
+        font-size: 13.5px;
+        line-height: 1.45;
+        overflow: hidden;
+      }
+
+      .app-root {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* ======================================================================
+         Top Bar & Pointer-Draggable Tabs (fixed 52px to match TOP_BAR_HEIGHT)
+         ====================================================================== */
+      #top-bar {
+        height: 52px;
+        min-height: 52px;
+        max-height: 52px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 4px 10px;
+        gap: 8px;
+        user-select: none;
+      }
+
+      .tabs-left {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 4px 4px;
+        scrollbar-width: none;
+      }
+
+      .tabs-left::-webkit-scrollbar {
+        display: none;
+      }
+
+      .tabs-right {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .empty-tabs-hint {
+        color: var(--text-muted);
+        font-size: 12.5px;
+        padding: 0 8px;
+        white-space: nowrap;
+      }
+
+      button {
+        font-family: inherit;
+        font-size: 13px;
+        border-radius: 3px;
+        cursor: pointer;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: var(--text);
+        padding: 6px 12px;
+        transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+      }
+
+      button:hover {
+        border-color: var(--border-strong);
+        background: var(--surface-active);
+      }
+
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      button.primary {
+        background: var(--accent);
+        color: var(--accent-fg);
+        border-color: var(--accent);
+        font-weight: 600;
+      }
+
+      button.primary:hover {
+        background: color-mix(in srgb, var(--accent) 88%, #ffffff);
+        border-color: color-mix(in srgb, var(--accent) 88%, #ffffff);
+      }
+
+      button.danger {
+        color: var(--danger);
+        border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+      }
+
+      button.danger:hover {
+        background: color-mix(in srgb, var(--danger) 12%, var(--surface-alt));
+        border-color: var(--danger);
+      }
+
+      .tab-btn {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 38px;
+        padding: 0 12px;
+        background: var(--surface);
+        color: var(--text-muted);
+        overflow: visible;
+        flex-shrink: 0;
+        border-radius: 2px;
+        touch-action: none;
+      }
+
+      .tab-btn:hover {
+        color: var(--text);
+      }
+
+      .tab-btn.active {
+        background: var(--surface-active);
+        border-color: var(--border-strong);
+        border-top: 2px solid var(--accent);
+        color: var(--text);
+        font-weight: 600;
+      }
+
+      .tab-btn.collapsed,
+      .tab-btn.tab-square {
+        width: 38px;
+        min-width: 38px;
+        height: 38px;
+        padding: 0;
+        gap: 0;
+      }
+
+      .tab-btn.dragging {
+        opacity: 0.45;
+        border-color: var(--accent);
+        cursor: grabbing;
+      }
+
+      .tab-btn.drop-before::before,
+      .tab-btn.drop-after::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        bottom: 2px;
+        width: 3px;
+        border-radius: 2px;
+        background: var(--accent);
+        pointer-events: none;
+        z-index: 5;
+      }
+
+      .tab-btn.drop-before::before {
+        left: -5px;
+      }
+
+      .tab-btn.drop-after::after {
+        right: -5px;
+      }
+
+      .tab-btn.suspended .tab-icon-fallback {
+        filter: grayscale(1);
+        opacity: 0.72;
+      }
+
+      .tab-icon-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        flex-shrink: 0;
+      }
+
+      .tab-icon {
+        width: 24px;
+        height: 24px;
+        display: block;
+        object-fit: contain;
+        pointer-events: none;
+      }
+
+      .tab-icon-fallback {
+        width: 22px;
+        height: 22px;
+        border-radius: 2px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--text-muted);
+      }
+
+      .tab-refresh-overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 2px;
+        background: color-mix(in srgb, var(--surface-active) 84%, transparent);
+        color: var(--text);
+        opacity: 0;
+        pointer-events: none;
+        z-index: 2;
+        transition: opacity 150ms ease 0ms;
+      }
+
+      .tab-btn:hover:not(.dragging) .tab-refresh-overlay {
+        opacity: 1;
+        transition: opacity 150ms ease 400ms;
+      }
+
+      .tab-refresh-overlay svg {
+        width: 16px;
+        height: 16px;
+        display: block;
+      }
+
+      .settings-icon {
+        width: 18px;
+        height: 18px;
+        display: block;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 999px;
+        background: var(--badge-bg);
+        color: var(--badge-fg);
+        font-weight: 700;
+        line-height: 1;
+        pointer-events: none;
+        z-index: 3;
+      }
+
+      .badge-inline {
+        position: relative;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        font-size: 11px;
+      }
+
+      .badge-overlay {
+        position: absolute;
+        top: -5px;
+        right: -6px;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        font-size: 10px;
+        box-shadow: 0 0 0 1.5px var(--surface);
+      }
+
+      .tab-btn:hover .badge-overlay,
+      .tab-btn.active .badge-overlay {
+        box-shadow: 0 0 0 1.5px var(--surface-active);
+      }
+
+      .badge.badge-dot {
+        min-width: 8px;
+        width: 8px;
+        height: 8px;
+        padding: 0;
+      }
+
+      .badge-overlay.badge-dot {
+        top: -2px;
+        right: -3px;
+      }
+
+      .badge.hidden {
+        display: none;
+      }
+
+      /* ======================================================================
+         Content Area & Splash Screen
+         ====================================================================== */
+      #content-area {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 24px;
+      }
+
+      #content-area.collapsed {
+        display: none;
+      }
+
+      #content-area.settings-mode {
+        padding: 0;
+        overflow: hidden;
+        display: flex;
+      }
+
+      .splash {
+        max-width: 500px;
+        margin: 64px auto;
+        padding: 28px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+      }
+
+      .splash-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 10px;
+      }
+
+      .splash h2 {
+        margin: 0;
+        font-size: 19px;
+        font-weight: 600;
+      }
+
+      .splash p {
+        margin: 0 0 20px 0;
+        color: var(--text-muted);
+        line-height: 1.55;
+      }
+
+      /* ======================================================================
+         Master–Detail Settings Shell
+         ====================================================================== */
+      .settings-shell {
+        display: flex;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+      }
+
+      .settings-nav {
+        width: 242px;
+        min-width: 242px;
+        background: var(--surface);
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        padding: 18px 12px;
+        gap: 3px;
+        overflow-y: auto;
+        user-select: none;
+      }
+
+      .nav-heading {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        color: var(--text-dim);
+        padding: 6px 10px 6px;
+      }
+
+      .nav-spacer {
+        flex: 1;
+        min-height: 14px;
+      }
+
+      .nav-divider {
+        height: 1px;
+        background: var(--border);
+        margin: 10px 8px 6px;
+      }
+
+      .nav-item {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 10px;
+        border: 1px solid transparent;
+        border-radius: 4px;
+        background: transparent;
+        color: var(--text-muted);
+        text-align: left;
+        font-size: 13.5px;
+        font-weight: 500;
+      }
+
+      .nav-item:hover {
+        background: var(--surface-alt);
+        border-color: transparent;
+        color: var(--text);
+      }
+
+      .nav-item.active {
+        background: var(--accent-soft);
+        border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+        color: var(--text);
+        font-weight: 600;
+      }
+
+      .nav-item.active .nav-icon {
+        color: var(--accent);
+      }
+
+      .nav-icon {
+        width: 17px;
+        height: 17px;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .nav-icon svg {
+        width: 17px;
+        height: 17px;
+        display: block;
+      }
+
+      .nav-text {
+        flex: 1;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .nav-meta {
+        font-size: 11.5px;
+        color: var(--text-dim);
+        font-weight: 500;
+        flex-shrink: 0;
+      }
+
+      .nav-alert-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--warn);
+        flex-shrink: 0;
+      }
+
+      .settings-detail {
+        flex: 1;
+        min-width: 0;
+        overflow-y: auto;
+        padding: 28px 34px 40px;
+        background: var(--bg);
+      }
+
+      .settings-inner {
+        max-width: 760px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .page-header h1 {
+        margin: 0;
+        font-size: 21px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+
+      .page-header p {
+        margin: 6px 0 0 0;
+        color: var(--text-muted);
+        font-size: 13.5px;
+      }
+
+      /* ======================================================================
+         Banners, Cards, Note Cards, Pills, Switches
+         ====================================================================== */
+      .banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 14px;
+        border-radius: 4px;
+        font-size: 13px;
+      }
+
+      .banner.error {
+        border: 1px solid color-mix(in srgb, var(--danger) 55%, var(--border));
+        color: var(--danger);
+        background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+      }
+
+      .banner.notice {
+        border: 1px solid color-mix(in srgb, var(--ok) 55%, var(--border));
+        color: var(--ok);
+        background: color-mix(in srgb, var(--ok) 10%, var(--surface));
+      }
+
+      .banner-close {
+        padding: 2px 7px;
+        border: none;
+        background: transparent;
+        color: inherit;
+        font-size: 15px;
+        line-height: 1;
+        opacity: 0.8;
+      }
+
+      .banner-close:hover {
+        opacity: 1;
+        background: transparent;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        overflow: hidden;
+      }
+
+      .card-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 16px 18px 12px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .card-header.plain {
+        border-bottom: none;
+        padding-bottom: 6px;
+      }
+
+      .card-title {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+      }
+
+      .card-subtitle {
+        margin: 3px 0 0 0;
+        color: var(--text-muted);
+        font-size: 12.5px;
+      }
+
+      .card-body {
+        padding: 16px 18px;
+      }
+
+      .card-list {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .note-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 14px 16px;
+        background: var(--accent-soft);
+        border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
+        border-radius: 4px;
+      }
+
+      .note-card-main {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        min-width: 0;
+      }
+
+      .note-card-icon {
+        width: 20px;
+        height: 20px;
+        margin-top: 2px;
+        color: var(--accent);
+        flex-shrink: 0;
+      }
+
+      .note-card-title {
+        font-weight: 600;
+        font-size: 13.5px;
+        margin-bottom: 2px;
+      }
+
+      .note-card-text {
+        color: var(--text-muted);
+        font-size: 12.5px;
+        line-height: 1.5;
+      }
+
+      .note-card-actions {
+        flex-shrink: 0;
+      }
+
+      /* Tab Order Preview Chips */
+      .order-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .order-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 5px 10px;
+        border-radius: 4px;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        font-size: 12.5px;
+        color: var(--text);
+      }
+
+      .order-chip img {
+        width: 16px;
+        height: 16px;
+        display: block;
+      }
+
+      .order-chip-index {
+        color: var(--text-dim);
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      /* Toggle Rows */
+      .setting-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 13px 18px;
+        border-top: 1px solid var(--border);
+      }
+
+      .setting-row:first-child {
+        border-top: none;
+      }
+
+      .setting-row-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+      }
+
+      .setting-row-info {
+        min-width: 0;
+      }
+
+      .setting-row-title {
+        font-weight: 550;
+        font-size: 13.5px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .setting-row-desc {
+        color: var(--text-muted);
+        font-size: 12.5px;
+        margin-top: 2px;
+      }
+
+      .setting-row.is-disabled .setting-row-title {
+        color: var(--text-muted);
+      }
+
+      /* Accessible Switch */
+      .switch {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        width: 42px;
+        height: 24px;
+        flex-shrink: 0;
+        cursor: pointer;
+      }
+
+      .switch input {
+        position: absolute;
+        opacity: 0;
+        width: 0;
+        height: 0;
+      }
+
+      .switch-track {
+        position: relative;
+        width: 42px;
+        height: 24px;
+        border-radius: 999px;
+        background: var(--surface-active);
+        border: 1px solid var(--border-strong);
+        transition: background 140ms ease, border-color 140ms ease;
+      }
+
+      .switch-track::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--text-muted);
+        transition: transform 140ms ease, background 140ms ease;
+      }
+
+      .switch input:checked + .switch-track {
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+
+      .switch input:checked + .switch-track::after {
+        transform: translateX(18px);
+        background: #ffffff;
+      }
+
+      .switch input:focus-visible + .switch-track {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      /* Pills & Status Dots */
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 9px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: var(--text-muted);
+        font-size: 11.5px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+
+      .pill.accent {
+        border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      .pill.ok {
+        border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+        color: var(--ok);
+      }
+
+      .pill.warn {
+        border-color: color-mix(in srgb, var(--warn) 45%, var(--border));
+        color: var(--warn);
+      }
+
+      .pill.danger {
+        border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+        color: var(--danger);
+      }
+
+      .status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        display: inline-block;
+        background: var(--text-dim);
+        flex-shrink: 0;
+      }
+
+      .status-dot.ready {
+        background: var(--ok);
+      }
+
+      .status-dot.starting,
+      .status-dot.auth_required,
+      .status-dot.unauthenticated {
+        background: var(--warn);
+      }
+
+      .status-dot.crashed {
+        background: var(--danger);
+      }
+
+      /* Segmented Controls */
+      .segmented {
+        display: inline-flex;
+        padding: 3px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        gap: 3px;
+      }
+
+      .segmented button {
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--text-muted);
+        padding: 6px 14px;
+        font-weight: 500;
+        border-radius: 3px;
+      }
+
+      .segmented button:hover {
+        color: var(--text);
+        background: var(--surface-alt);
+      }
+
+      .segmented button.active {
+        background: var(--accent);
+        color: var(--accent-fg);
+        font-weight: 600;
+      }
+
+      /* Account Cards inside Service Pool */
+      .account-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .account-card {
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+      }
+
+      .account-card.active {
+        border-color: color-mix(in srgb, var(--accent) 65%, var(--border));
+      }
+
+      .account-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .account-name {
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .account-email {
+        color: var(--text-muted);
+        font-size: 12.5px;
+        margin-top: 2px;
+      }
+
+      .pill-group,
+      .action-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .empty-state {
+        padding: 18px 16px;
+        text-align: center;
+        color: var(--text-muted);
+        background: var(--surface-alt);
+        border: 1px dashed var(--border-strong);
+        border-radius: 4px;
+      }
+
+      .empty-state strong {
+        display: block;
+        color: var(--text);
+        margin-bottom: 4px;
+      }
+
+      .card-section-divider {
+        height: 1px;
+        background: var(--border);
+        margin: 16px 0;
+      }
+
+      /* Forms */
+      .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr auto;
+        gap: 10px;
+        align-items: end;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        min-width: 0;
+      }
+
+      .field label {
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--text-muted);
+      }
+
+      input[type="text"],
+      input[type="email"],
+      input[type="password"] {
+        background: var(--bg);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 3px;
+        padding: 7px 10px;
+        font-family: inherit;
+        font-size: 13px;
+        width: 100%;
+      }
+
+      input:focus {
+        outline: none;
+        border-color: var(--accent);
+      }
+
+      /* Disclosure / Collapsible helper */
+      details.disclosure {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+      }
+
+      details.disclosure summary {
+        padding: 13px 16px;
+        cursor: pointer;
+        font-weight: 550;
+        color: var(--text);
+        list-style: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      details.disclosure summary::-webkit-details-marker {
+        display: none;
+      }
+
+      details.disclosure summary::after {
+        content: "▸";
+        color: var(--text-muted);
+        font-size: 13px;
+        transition: transform 140ms ease;
+      }
+
+      details.disclosure[open] summary::after {
+        transform: rotate(90deg);
+      }
+
+      .disclosure-body {
+        padding: 0 16px 16px;
+        border-top: 1px solid var(--border);
+      }
+
+      .disclosure-body p {
+        margin: 12px 0;
+        color: var(--text-muted);
+        font-size: 12.5px;
+        line-height: 1.5;
+      }
+
+      .inline-form {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .inline-form input {
+        flex: 1;
+      }
+
+      /* Diagnostics & Limitations */
+      .kv-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px 20px;
+      }
+
+      .kv-item {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
+
+      .kv-label {
+        font-size: 11.5px;
+        color: var(--text-dim);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      .kv-value {
+        font-size: 13px;
+        color: var(--text);
+        word-break: break-word;
+      }
+
+      .mono {
+        font-family: ui-monospace, "JetBrains Mono", "Fira Code", monospace;
+        font-size: 12px;
+      }
+
+      .limitation-item {
+        padding: 14px 18px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .limitation-item:first-child {
+        border-top: none;
+      }
+
+      .limitation-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .limitation-title {
+        font-weight: 600;
+        font-size: 13.5px;
+      }
+
+      .limitation-desc {
+        color: var(--text-muted);
+        font-size: 12.5px;
+        line-height: 1.5;
+      }
+
+      .limitation-id {
+        color: var(--text-dim);
+        font-size: 11px;
+      }
+
+      @media (max-width: 720px) {
+        .settings-nav {
+          width: 184px;
+          min-width: 184px;
+        }
+        .settings-detail {
+          padding: 20px 18px 32px;
+        }
+        .form-grid {
+          grid-template-columns: 1fr;
+        }
+        .kv-grid {
+          grid-template-columns: 1fr;
+        }
+        .note-card {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-root">
+      <header id="top-bar">
+        <div class="tabs-left" id="tab-strip"></div>
+        <div class="tabs-right">
+          <button id="settings-btn" class="tab-btn tab-square" aria-label="Settings" title="Settings">
+            <svg class="settings-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main id="content-area"></main>
+    </div>
+
+    <script>
+      const tauriCore = window.__TAURI__ && window.__TAURI__.core;
+      const tauriEvent = window.__TAURI__ && window.__TAURI__.event;
+
+      let state = null;
+      let activeSettingsSection = "google";
+      let pendingDeleteId = null;
+      let lastError = null;
+      let lastNotice = null;
+
+      // Pointer-based top-bar drag-and-drop state (reliable across WebKitGTK/Wayland/X11/WebView2)
+      let pointerDrag = null;
+      let suppressClickUntil = 0;
+
+      const TOOL_ICONS = {
+        chat: {
+          color: "icons/hicolor/chat.svg",
+          grayscale: "icons/greyscale/chat.svg",
+        },
+        msgs: {
+          color: "icons/hicolor/messages.svg",
+          grayscale: "icons/greyscale/messages.svg",
+        },
+        keep: {
+          color: "icons/hicolor/keep.svg",
+          grayscale: "icons/greyscale/keep.svg",
+        },
+        tasks: {
+          color: "icons/hicolor/tasks.svg",
+          grayscale: "icons/greyscale/tasks.svg",
+        },
+        calendar: {
+          color: "icons/hicolor/calendar.svg",
+          grayscale: "icons/greyscale/calendar.svg",
+        },
+        wordle: {
+          color: "icons/hicolor/wordle.svg",
+          grayscale: "icons/greyscale/wordle.svg",
+        },
+        wordle_archive: {
+          color: "icons/hicolor/wordle_archive.svg",
+          grayscale: "icons/greyscale/wordle_archive.svg",
+        },
+        connections: {
+          color: "icons/hicolor/connections.svg",
+          grayscale: "icons/greyscale/connections.svg",
+        },
+        connections_archive: {
+          color: "icons/hicolor/connections_archive.svg",
+          grayscale: "icons/greyscale/connections_archive.svg",
+        },
+      };
+
+      const PROVIDER_META = {
+        google: {
+          title: "Google",
+          pageSubtitle: "Manage which Google tabs appear in your top bar and switch between Google accounts.",
+          tabsSubtitle: "Turning a tab off removes it from the top bar and completely unmounts it to save memory.",
+          accountsSubtitle: "One Google account is active at a time. Each account keeps its own isolated browser profile.",
+          emptyTitle: "No Google accounts connected",
+          emptyDesc: "Add a Google account below to sign in to Google Chat, Messages, Keep, Tasks, and Calendar.",
+          addLabel: "Add Google Account",
+        },
+        nytimes: {
+          title: "NYTimes",
+          pageSubtitle: "Manage which New York Times tabs appear in your top bar and switch between NYTimes accounts.",
+          tabsSubtitle: "Turning a tab off removes it from the top bar and completely unmounts it to save memory.",
+          accountsSubtitle: "One New York Times account is active at a time across Wordle, Connections, and archives.",
+          emptyTitle: "No New York Times accounts connected",
+          emptyDesc: "Add a New York Times account below to sign in to Wordle, Connections, and game archives.",
+          addLabel: "Add NYTimes Account",
+        },
+      };
+
+      const NAV_ICONS = {
+        google: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><line x1="3.6" y1="9" x2="20.4" y2="9"></line><line x1="3.6" y1="15" x2="20.4" y2="15"></line><path d="M11.5 3a17 17 0 0 0 0 18"></path><path d="M12.5 3a17 17 0 0 1 0 18"></path></svg>`,
+        nytimes: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"></path><path d="M18 14h-8"></path><path d="M15 18h-5"></path><path d="M10 6h8v4h-8V6Z"></path></svg>`,
+        layout: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="4" x2="9" y2="9"></line><line x1="15" y1="4" x2="15" y2="9"></line></svg>`,
+        notifications: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>`,
+        diagnostics: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>`,
+        windows_qa: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1"></rect><rect x="13" y="3" width="8" height="8" rx="1"></rect><rect x="3" y="13" width="8" height="8" rx="1"></rect><rect x="13" y="13" width="8" height="8" rx="1"></rect></svg>`,
+      };
+
+      const REFRESH_ICON_SVG = `
+        <span class="tab-refresh-overlay" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+            <polyline points="21 3 21 9 15 9"></polyline>
+          </svg>
+        </span>
+      `;
+
+      async function invokeCmd(cmd, args = {}) {
+        lastError = null;
+        lastNotice = null;
+        if (!tauriCore) {
+          throw new Error("Tauri IPC bridge is unavailable");
+        }
+        return await tauriCore.invoke(cmd, args);
+      }
+
+      function escapeHtml(raw) {
+        return String(raw ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#39;");
+      }
+
+      function applyTheme(scheme) {
+        document.documentElement.dataset.theme = scheme === "light" ? "light" : "dark";
+      }
+
+      function formatProviderName(provider) {
+        return (PROVIDER_META[provider] && PROVIDER_META[provider].title) || provider;
+      }
+
+      function formatPlatformName(platform) {
+        if (platform === "linux") return "Linux";
+        if (platform === "windows") return "Windows";
+        return platform || "Unknown";
+      }
+
+      function formatThemeName(scheme) {
+        if (scheme === "light") return "Light";
+        if (scheme === "dark") return "Dark";
+        return "System default";
+      }
+
+      function formatAuthStatus(authState) {
+        const status = authState && authState.status;
+        switch (status) {
+          case "authenticated":
+            return { label: "Signed in", tone: "ok" };
+          case "pending_auth":
+            return { label: "Sign in inside a tab", tone: "warn" };
+          case "auth_error":
+            return { label: "Sign-in issue", tone: "danger" };
+          case "signed_out":
+          default:
+            return { label: "Signed out", tone: "" };
+        }
+      }
+
+      function formatToolStatus(tool) {
+        if (!tool.enabled) {
+          return { label: "Disabled", detail: "Removed from top bar and unmounted", tone: "" };
+        }
+        const badgeSummary = state && state.notifications.by_tool[tool.descriptor.id];
+        const unread = badgeSummary ? badgeSummary.unread_count : 0;
+        const indicatorActive = badgeSummary ? Boolean(badgeSummary.indicator_active) : false;
+
+        switch (tool.health) {
+          case "ready": {
+            let detail = "Visible in top bar";
+            if (tool.descriptor.badge_style === "count" && unread > 0) {
+              detail = `${unread} unread`;
+            } else if (tool.descriptor.badge_style === "dot" && indicatorActive) {
+              detail = "Today's puzzle is ready";
+            }
+            return { label: "Ready", detail, tone: "ok" };
+          }
+          case "starting":
+            return { label: "Starting", detail: "Loading in background", tone: "warn" };
+          case "unauthenticated":
+            return {
+              label: "No account",
+              detail: `Add a ${formatProviderName(tool.descriptor.provider)} account below to sign in`,
+              tone: "warn",
+            };
+          case "auth_required":
+            return {
+              label: "Sign-in needed",
+              detail: "Open this tab to complete sign-in",
+              tone: "warn",
+            };
+          case "crashed":
+            return {
+              label: "Stopped",
+              detail: tool.last_error || "Web view crashed — reload to recover",
+              tone: "danger",
+            };
+          case "disabled":
+          default:
+            return { label: "Disabled", detail: "Unmounted", tone: "" };
+        }
+      }
+
+      function formatQaStatus(status) {
+        if (status === "deferred_no_windows_host") {
+          return "Pending Windows testing";
+        }
+        return String(status || "Pending").replaceAll("_", " ");
+      }
+
+      function renderToolIcon(tool, useGrayscale) {
+        const iconEntry = TOOL_ICONS[tool.descriptor.id];
+        if (iconEntry) {
+          const src = useGrayscale ? iconEntry.grayscale : iconEntry.color;
+          return `<img class="tab-icon" src="${escapeHtml(src)}" alt="" draggable="false" />`;
+        }
+        const initial = (tool.descriptor.short_name || tool.descriptor.id || "?").slice(0, 1).toUpperCase();
+        return `<span class="tab-icon-fallback">${escapeHtml(initial)}</span>`;
+      }
+
+      function clearDropIndicators() {
+        document.querySelectorAll("#tab-strip .tab-btn").forEach((el) => {
+          el.classList.remove("drop-before", "drop-after", "dragging");
+        });
+      }
+
+      function updatePointerDropTarget(clientX) {
+        if (!pointerDrag || !pointerDrag.active) return;
+
+        const strip = document.getElementById("tab-strip");
+        const candidates = Array.from(strip.querySelectorAll(".tab-btn[data-tool-id]")).filter(
+          (el) => el.dataset.toolId !== pointerDrag.sourceId
+        );
+
+        candidates.forEach((el) => el.classList.remove("drop-before", "drop-after"));
+        if (candidates.length === 0) {
+          pointerDrag.targetId = null;
+          return;
+        }
+
+        let chosen = candidates[candidates.length - 1];
+        let placement = "after";
+
+        for (const el of candidates) {
+          const rect = el.getBoundingClientRect();
+          const midX = rect.left + rect.width / 2;
+          if (clientX < midX) {
+            chosen = el;
+            placement = "before";
+            break;
+          }
+        }
+
+        pointerDrag.targetId = chosen.dataset.toolId;
+        pointerDrag.placement = placement;
+        chosen.classList.add(placement === "before" ? "drop-before" : "drop-after");
+      }
+
+      async function commitTabReorder(sourceId, targetId, placement) {
+        if (!state || !sourceId || !targetId || sourceId === targetId) return;
+        const visibleIds = state.tools.filter((t) => t.enabled).map((t) => t.descriptor.id);
+        if (!visibleIds.includes(sourceId) || !visibleIds.includes(targetId)) return;
+
+        const nextOrder = visibleIds.filter((id) => id !== sourceId);
+        const targetIdx = nextOrder.indexOf(targetId);
+        if (targetIdx === -1) return;
+
+        const insertAt = placement === "after" ? targetIdx + 1 : targetIdx;
+        nextOrder.splice(insertAt, 0, sourceId);
+
+        const unchanged =
+          nextOrder.length === visibleIds.length &&
+          nextOrder.every((id, i) => id === visibleIds[i]);
+        if (unchanged) return;
+
+        // Optimistically reorder local state for instant visual feedback
+        const nextIdxIter = nextOrder[Symbol.iterator]();
+        const visibleSet = new Set(visibleIds);
+        const byId = new Map(state.tools.map((t) => [t.descriptor.id, t]));
+        state.tools = state.tools.map((tool) => {
+          if (visibleSet.has(tool.descriptor.id)) {
+            const nextId = nextIdxIter.next().value;
+            return byId.get(nextId) || tool;
+          }
+          return tool;
+        });
+        render();
+
+        try {
+          state = await invokeCmd("set_tab_order", { order: nextOrder });
+          render();
+        } catch (err) {
+          lastError = String(err);
+          render();
+        }
+      }
+
+      function renderTopBar() {
+        const strip = document.getElementById("tab-strip");
+        const settingsBtn = document.getElementById("settings-btn");
+
+        if (!state) return;
+
+        settingsBtn.classList.toggle("active", state.view_mode.mode === "settings");
+        strip.innerHTML = "";
+
+        // Disabled tabs are strictly omitted from the top bar.
+        const visibleTools = state.tools.filter((tool) => tool.enabled);
+        if (visibleTools.length === 0) {
+          const hint = document.createElement("span");
+          hint.className = "empty-tabs-hint";
+          hint.textContent = "No tabs visible — enable apps in Settings";
+          strip.appendChild(hint);
+          return;
+        }
+
+        for (const tool of visibleTools) {
+          const isActive =
+            state.view_mode.mode === "tool" && state.view_mode.tool_id === tool.descriptor.id;
+          const isCollapsed = !isActive;
+          const isSuspended = Boolean(tool.suspended) || !tool.should_mount_webview;
+          const useGrayscaleIcon = isCollapsed && isSuspended;
+
+          const badgeSummary = state.notifications.by_tool[tool.descriptor.id];
+          const unread = badgeSummary ? badgeSummary.unread_count : 0;
+          const indicatorActive = badgeSummary ? Boolean(badgeSummary.indicator_active) : false;
+          const isDotStyle = tool.descriptor.badge_style === "dot";
+          const showCountBadge = !isDotStyle && unread > 0;
+          const showDotBadge = isDotStyle && indicatorActive;
+          const badgeVariantClass = showCountBadge
+            ? ""
+            : showDotBadge
+              ? " badge-dot"
+              : " hidden";
+          const badgeText = showCountBadge ? String(unread) : "";
+
+          const btn = document.createElement("button");
+          btn.className = `tab-btn${isActive ? " active" : " collapsed"}${useGrayscaleIcon ? " suspended" : ""}`;
+          btn.dataset.toolId = tool.descriptor.id;
+          btn.setAttribute("aria-label", tool.descriptor.display_name);
+          btn.title = `${tool.descriptor.display_name} — Drag to reorder · Double-click to reload`;
+
+          if (isActive) {
+            btn.innerHTML = `
+              <span class="tab-icon-wrap">
+                ${renderToolIcon(tool, false)}
+              </span>
+              <span class="tab-label">${escapeHtml(tool.descriptor.short_name)}</span>
+              <span class="badge badge-inline${badgeVariantClass}">${badgeText}</span>
+              ${REFRESH_ICON_SVG}
+            `;
+          } else {
+            btn.innerHTML = `
+              <span class="tab-icon-wrap">
+                ${renderToolIcon(tool, useGrayscaleIcon)}
+                <span class="badge badge-overlay${badgeVariantClass}">${badgeText}</span>
+              </span>
+              ${REFRESH_ICON_SVG}
+            `;
+          }
+
+          btn.addEventListener("pointerdown", (ev) => {
+            if (ev.button !== 0) return;
+            pointerDrag = {
+              sourceId: tool.descriptor.id,
+              pointerId: ev.pointerId,
+              startX: ev.clientX,
+              startY: ev.clientY,
+              active: false,
+              targetId: null,
+              placement: "before",
+              btn,
+            };
+          });
+
+          btn.addEventListener("click", async () => {
+            if (Date.now() < suppressClickUntil) return;
+            try {
+              state = await invokeCmd("select_tool", { toolId: tool.descriptor.id });
+              render();
+            } catch (err) {
+              lastError = String(err);
+              render();
+            }
+          });
+
+          btn.addEventListener("dblclick", async (ev) => {
+            ev.preventDefault();
+            try {
+              state = await invokeCmd("refresh_tool", { toolId: tool.descriptor.id });
+              render();
+            } catch (err) {
+              lastError = String(err);
+              render();
+            }
+          });
+
+          strip.appendChild(btn);
+        }
+      }
+
+      function renderSplash(tool) {
+        const providerTitle = formatProviderName(tool.descriptor.provider);
+        const reason = !tool.enabled
+          ? `${tool.descriptor.display_name} is currently turned off in Settings.`
+          : `Connect a ${providerTitle} account in Settings to open ${tool.descriptor.display_name}. Your session stays isolated in its own local profile.`;
+
+        return `
+          <section class="splash">
+            <div class="splash-head">
+              ${renderToolIcon(tool, false)}
+              <h2>${escapeHtml(tool.descriptor.display_name)}</h2>
+            </div>
+            <p>${escapeHtml(reason)}</p>
+            <button class="primary" id="splash-open-settings" data-open-provider="${escapeHtml(tool.descriptor.provider)}">
+              Open ${escapeHtml(providerTitle)} Settings
+            </button>
+          </section>
+        `;
+      }
+
+      /* ======================================================================
+         Settings Section Renderers
+         ====================================================================== */
+      function renderServicePoolSection(provider) {
+        const meta = PROVIDER_META[provider] || {
+          title: provider,
+          pageSubtitle: `Manage ${provider} tabs and accounts.`,
+          tabsSubtitle: "Turning a tab off removes it from the top bar and unmounts it.",
+          accountsSubtitle: "One account is active at a time per service pool.",
+          emptyTitle: `No ${provider} accounts connected`,
+          emptyDesc: `Add an account below to get started.`,
+          addLabel: `Add ${provider} Account`,
+        };
+
+        const pool =
+          state.sessions.pools.find((p) => p.provider === provider) || {
+            provider,
+            display_name: meta.title,
+            active_account_id: null,
+            accounts: [],
+          };
+
+        const poolTools = state.tools.filter((t) => t.descriptor.provider === provider);
+        const enabledCount = poolTools.filter((t) => t.enabled).length;
+
+        const toolRowsHtml = poolTools
+          .map((tool) => {
+            const status = formatToolStatus(tool);
+            return `
+              <div class="setting-row${tool.enabled ? "" : " is-disabled"}">
+                <div class="setting-row-left">
+                  <span class="tab-icon-wrap">
+                    ${renderToolIcon(tool, !tool.enabled)}
+                  </span>
+                  <div class="setting-row-info">
+                    <div class="setting-row-title">
+                      <span>${escapeHtml(tool.descriptor.display_name)}</span>
+                    </div>
+                    <div class="setting-row-desc">${escapeHtml(status.detail)}</div>
+                  </div>
+                </div>
+                <label class="switch" title="${tool.enabled ? "Disable and remove tab from top bar" : "Enable and show tab in top bar"}">
+                  <input
+                    type="checkbox"
+                    data-toggle-tool="${escapeHtml(tool.descriptor.id)}"
+                    ${tool.enabled ? "checked" : ""}
+                    aria-label="Enable ${escapeHtml(tool.descriptor.display_name)}"
+                  />
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+            `;
+          })
+          .join("");
+
+        const accountsHtml =
+          pool.accounts.length === 0
+            ? `
+              <div class="empty-state">
+                <strong>${escapeHtml(meta.emptyTitle)}</strong>
+                <span>${escapeHtml(meta.emptyDesc)}</span>
+              </div>
+            `
+            : `<div class="account-list">${pool.accounts
+                .map((acc) => {
+                  const isConfirmDelete = pendingDeleteId === acc.account_id;
+                  const authBadge = formatAuthStatus(acc.auth_state);
+                  return `
+                    <div class="account-card${acc.active ? " active" : ""}">
+                      <div class="account-top">
+                        <div>
+                          <div class="account-name">${escapeHtml(acc.display_name)}</div>
+                          <div class="account-email">${escapeHtml(acc.username)}</div>
+                        </div>
+                        <div class="pill-group">
+                          ${acc.active ? `<span class="pill accent">Active</span>` : ""}
+                          ${acc.default ? `<span class="pill ok">Default</span>` : ""}
+                          <span class="pill ${authBadge.tone}">${escapeHtml(authBadge.label)}</span>
+                        </div>
+                      </div>
+                      <div class="action-group">
+                        ${
+                          !acc.active
+                            ? `<button class="primary" data-activate-account="${escapeHtml(acc.account_id)}">Switch to Account</button>`
+                            : ""
+                        }
+                        ${
+                          !acc.default
+                            ? `<button data-default-account="${escapeHtml(acc.account_id)}">Set as Default</button>`
+                            : ""
+                        }
+                        ${
+                          isConfirmDelete
+                            ? `<button class="danger" data-confirm-remove="${escapeHtml(acc.account_id)}">Confirm Remove</button>
+                               <button data-cancel-remove="1">Cancel</button>`
+                            : `<button class="danger" data-request-remove="${escapeHtml(acc.account_id)}">Remove</button>`
+                        }
+                      </div>
+                    </div>
+                  `;
+                })
+                .join("")}</div>`;
+
+        const nytCookieHelperHtml =
+          provider === "nytimes" && pool.active_account_id
+            ? `
+              <details class="disclosure">
+                <summary>Having trouble signing in to New York Times? Import a browser session cookie</summary>
+                <div class="disclosure-body">
+                  <p>
+                    If New York Times blocks in-app login, sign in at <code>nytimes.com</code> using your regular browser,
+                    open DevTools &rarr; Storage / Application &rarr; Cookies, copy the value of <code>NYT-S</code>,
+                    and paste it below to apply it to your active NYTimes profile.
+                  </p>
+                  <form class="inline-form" id="import-nytimes-cookie-form">
+                    <input
+                      type="password"
+                      id="nytimes-cookie-input"
+                      placeholder="Paste NYT-S cookie value"
+                      required
+                    />
+                    <button type="submit">Apply Cookie</button>
+                  </form>
+                </div>
+              </details>
+            `
+            : "";
+
+        return `
+          <div class="page-header">
+            <h1>${escapeHtml(meta.title)}</h1>
+            <p>${escapeHtml(meta.pageSubtitle)}</p>
+          </div>
+
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Tabs</h2>
+                <p class="card-subtitle">${escapeHtml(meta.tabsSubtitle)}</p>
+              </div>
+              <span class="pill">${enabledCount} of ${poolTools.length} visible</span>
+            </div>
+            <div class="card-list">${toolRowsHtml}</div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Accounts</h2>
+                <p class="card-subtitle">${escapeHtml(meta.accountsSubtitle)}</p>
+              </div>
+              <span class="pill">${pool.accounts.length} saved</span>
+            </div>
+            <div class="card-body">
+              ${accountsHtml}
+              <div class="card-section-divider"></div>
+              <form class="form-grid" id="add-account-form" data-provider="${escapeHtml(provider)}">
+                <div class="field">
+                  <label for="new-display-name">Label (optional)</label>
+                  <input type="text" id="new-display-name" placeholder="e.g. Work or Personal" />
+                </div>
+                <div class="field">
+                  <label for="new-username">Email address</label>
+                  <input type="email" id="new-username" placeholder="name@example.com" required />
+                </div>
+                <button type="submit" class="primary">+ ${escapeHtml(meta.addLabel)}</button>
+              </form>
+            </div>
+          </section>
+
+          ${nytCookieHelperHtml}
+        `;
+      }
+
+      function renderLayoutSection() {
+        const visibleTools = state.tools.filter((t) => t.enabled);
+        const currentPref = state.theme_preference || "system";
+        const themeOptions = [
+          { id: "system", label: "Match System" },
+          { id: "dark", label: "Dark" },
+          { id: "light", label: "Light" },
+        ];
+
+        const orderChipsHtml =
+          visibleTools.length === 0
+            ? `<div class="card-subtitle">No tabs are currently visible. Enable tabs under Google or NYTimes.</div>`
+            : `<div class="order-chips">${visibleTools
+                .map((tool, index) => {
+                  const iconEntry = TOOL_ICONS[tool.descriptor.id];
+                  const iconImg = iconEntry
+                    ? `<img src="${escapeHtml(iconEntry.color)}" alt="" />`
+                    : "";
+                  return `
+                    <span class="order-chip">
+                      <span class="order-chip-index">${index + 1}</span>
+                      ${iconImg}
+                      <span>${escapeHtml(tool.descriptor.short_name)}</span>
+                    </span>
+                  `;
+                })
+                .join("")}</div>`;
+
+        const themeButtonsHtml = themeOptions
+          .map(
+            (opt) => `
+              <button
+                type="button"
+                class="${currentPref === opt.id ? "active" : ""}"
+                data-theme-pref="${opt.id}"
+              >
+                ${opt.label}
+              </button>
+            `
+          )
+          .join("");
+
+        return `
+          <div class="page-header">
+            <h1>Tab Layout &amp; Theme</h1>
+            <p>Arrange your top bar order and customize how Philotes looks.</p>
+          </div>
+
+          <section class="note-card">
+            <div class="note-card-main">
+              <svg class="note-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="9" cy="6" r="1.2"></circle>
+                <circle cx="15" cy="6" r="1.2"></circle>
+                <circle cx="9" cy="12" r="1.2"></circle>
+                <circle cx="15" cy="12" r="1.2"></circle>
+                <circle cx="9" cy="18" r="1.2"></circle>
+                <circle cx="15" cy="18" r="1.2"></circle>
+              </svg>
+              <div>
+                <div class="note-card-title">How to reorder or reload tabs</div>
+                <div class="note-card-text">
+                  Click and drag any tab directly in the top bar to move it into a new position. Double-click any tab in the top bar to reload it.
+                </div>
+              </div>
+            </div>
+            <div class="note-card-actions">
+              <button id="reset-tab-order-btn">Reset to Default</button>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Current Top-Bar Order</h2>
+                <p class="card-subtitle">Reflects your enabled tabs from left to right. Enable or disable individual tabs under Google or NYTimes.</p>
+              </div>
+            </div>
+            <div class="card-body">
+              ${orderChipsHtml}
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Appearance</h2>
+                <p class="card-subtitle">Currently displaying ${escapeHtml(formatThemeName(state.color_scheme))} theme.</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="segmented" role="radiogroup" aria-label="Theme preference">
+                ${themeButtonsHtml}
+              </div>
+            </div>
+          </section>
+        `;
+      }
+
+      function renderNotificationsSection() {
+        return `
+          <div class="page-header">
+            <h1>Notifications</h1>
+            <p>Manage desktop alerts and review how unread badges work across your apps.</p>
+          </div>
+
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Alert Controls</h2>
+                <p class="card-subtitle">Coordinated by the dedicated background notification worker.</p>
+              </div>
+              <button id="test-notify-btn">Send Test Notification</button>
+            </div>
+            <div class="card-list">
+              <div class="setting-row">
+                <div class="setting-row-info">
+                  <div class="setting-row-title">Do Not Disturb</div>
+                  <div class="setting-row-desc">
+                    Pause desktop alert popups while continuing to keep unread badges updated in the top bar.
+                  </div>
+                </div>
+                <label class="switch" title="Toggle Do Not Disturb">
+                  <input
+                    type="checkbox"
+                    id="toggle-dnd-input"
+                    ${state.notifications.do_not_disturb ? "checked" : ""}
+                    aria-label="Do Not Disturb"
+                  />
+                  <span class="switch-track"></span>
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Badge Styles</h2>
+                <p class="card-subtitle">Current total unread: ${state.notifications.total_unread} &middot; Worker revision ${state.notifications.revision}</p>
+              </div>
+            </div>
+            <div class="card-list">
+              <div class="setting-row">
+                <div class="setting-row-info">
+                  <div class="setting-row-title">Google Chat &amp; Google Messages</div>
+                  <div class="setting-row-desc">Show live unread counts on tabs, taskbar badges, and desktop alerts.</div>
+                </div>
+                <span class="pill accent">Count</span>
+              </div>
+              <div class="setting-row">
+                <div class="setting-row-info">
+                  <div class="setting-row-title">Wordle</div>
+                  <div class="setting-row-desc">Displays a subtle indicator dot when today's puzzle hasn't been completed yet.</div>
+                </div>
+                <span class="pill">Dot</span>
+              </div>
+              <div class="setting-row">
+                <div class="setting-row-info">
+                  <div class="setting-row-title">Keep, Tasks, Calendar, Connections &amp; Archives</div>
+                  <div class="setting-row-desc">Quiet tabs with no unread badges or desktop popups.</div>
+                </div>
+                <span class="pill">None</span>
+              </div>
+            </div>
+          </section>
+        `;
+      }
+
+      function renderDiagnosticsSection() {
+        const enabledCount = state.tools.filter((t) => t.enabled).length;
+        const rowsHtml = state.tools
+          .map((tool) => {
+            const status = formatToolStatus(tool);
+            const canReload = tool.enabled && tool.should_mount_webview;
+            return `
+              <div class="setting-row">
+                <div class="setting-row-left">
+                  <span class="status-dot ${escapeHtml(tool.health)}"></span>
+                  <div class="setting-row-info">
+                    <div class="setting-row-title">
+                      <span>${escapeHtml(tool.descriptor.display_name)}</span>
+                      <span class="pill ${status.tone}">${escapeHtml(status.label)}</span>
+                    </div>
+                    <div class="setting-row-desc">
+                      ${escapeHtml(formatProviderName(tool.descriptor.provider))} pool
+                      &middot; Crashes: ${tool.crash_count}
+                      ${tool.last_error ? `&middot; ${escapeHtml(tool.last_error)}` : ""}
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  ${
+                    canReload
+                      ? `<button data-reload-tool="${escapeHtml(tool.descriptor.id)}">Reload</button>`
+                      : ""
+                  }
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        const knownLimits = [
+          {
+            title: "Automatic background UI suspension",
+            status: state.ui_suspension_enabled ? "Enabled" : "Planned",
+            tone: state.ui_suspension_enabled ? "ok" : "warn",
+            desc: state.ui_suspension_enabled
+              ? "Inactive views can suspend while the notification worker continues receiving events."
+              : "Deferred until all tool lifecycles settle. Turning off unused tabs under Google or NYTimes completely unmounts them right away.",
+          },
+          {
+            title: "New York Times anti-bot login fallback",
+            status: "Workaround available",
+            tone: "",
+            desc: "If New York Times blocks embedded logins, open the NYTimes section and use the browser session cookie import helper.",
+          },
+          {
+            title: "Process & audio stream naming",
+            status: "Interim",
+            tone: "",
+            desc: "Tab-associated process names are currently used as an interim identity strategy; richer audio-specific naming is planned separately.",
+          },
+        ];
+
+        const knownLimitsHtml = knownLimits
+          .map(
+            (item) => `
+              <div class="limitation-item">
+                <div class="limitation-head">
+                  <span class="limitation-title">${escapeHtml(item.title)}</span>
+                  <span class="pill ${item.tone}">${escapeHtml(item.status)}</span>
+                </div>
+                <div class="limitation-desc">${escapeHtml(item.desc)}</div>
+              </div>
+            `
+          )
+          .join("");
+
+        return `
+          <div class="page-header">
+            <h1>Diagnostics &amp; Limitations</h1>
+            <p>Runtime health, storage paths, and current known limitations.</p>
+          </div>
+
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Runtime Overview</h2>
+                <p class="card-subtitle">Live status reported by the Hybrid Supervisor.</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="kv-grid">
+                <div class="kv-item">
+                  <span class="kv-label">Platform</span>
+                  <span class="kv-value">${escapeHtml(formatPlatformName(state.platform))}</span>
+                </div>
+                <div class="kv-item">
+                  <span class="kv-label">Visible Tabs</span>
+                  <span class="kv-value">${enabledCount} of ${state.tools.length} enabled</span>
+                </div>
+                <div class="kv-item">
+                  <span class="kv-label">Notification Worker</span>
+                  <span class="kv-value">Revision ${state.notifications.revision} &middot; ${state.notifications.total_unread} unread</span>
+                </div>
+                <div class="kv-item">
+                  <span class="kv-label">Profile Storage</span>
+                  <span class="kv-value mono">${escapeHtml(state.sessions.storage_root || "In-memory session")}</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">App Health</h2>
+                <p class="card-subtitle">Each enabled app runs in its own isolated web view.</p>
+              </div>
+            </div>
+            <div class="card-list">${rowsHtml}</div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Current Limitations</h2>
+                <p class="card-subtitle">Tracked architectural work and temporary workarounds.</p>
+              </div>
+            </div>
+            <div class="card-list">${knownLimitsHtml}</div>
+          </section>
+        `;
+      }
+
+      function renderWindowsQaSection() {
+        const windowsQaHtml = state.deferred_windows_qa
+          .map(
+            (item) => `
+              <div class="limitation-item">
+                <div class="limitation-head">
+                  <span class="limitation-title">${escapeHtml(item.area)}</span>
+                  <span class="pill warn">${escapeHtml(formatQaStatus(item.status))}</span>
+                </div>
+                <div class="limitation-desc">${escapeHtml(item.test_plan)}</div>
+                <div class="limitation-id mono">${escapeHtml(item.id)}</div>
+              </div>
+            `
+          )
+          .join("");
+
+        return `
+          <div class="page-header">
+            <h1>Deferred Windows QA</h1>
+            <p>Linux is the primary development environment. These Windows verification items stay explicitly tracked until a Windows machine is available for testing.</p>
+          </div>
+
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Windows Verification Matrix</h2>
+                <p class="card-subtitle">Exact checks to run once Windows QA begins; never marked complete from Linux-only runs.</p>
+              </div>
+              <span class="pill warn">${state.deferred_windows_qa.length} deferred</span>
+            </div>
+            <div class="card-list">${windowsQaHtml}</div>
+          </section>
+        `;
+      }
+
+      function renderSettings() {
+        const googleTools = state.tools.filter((t) => t.descriptor.provider === "google");
+        const googleEnabled = googleTools.filter((t) => t.enabled).length;
+        const nytTools = state.tools.filter((t) => t.descriptor.provider === "nytimes");
+        const nytEnabled = nytTools.filter((t) => t.enabled).length;
+        const hasDiagnosticsWarning = state.tools.some(
+          (t) => t.enabled && (t.health === "crashed" || t.crash_count > 0 || Boolean(t.last_error))
+        );
+
+        const serviceNav = [
+          {
+            id: "google",
+            label: "Google",
+            meta: `${googleEnabled}/${googleTools.length}`,
+          },
+          {
+            id: "nytimes",
+            label: "NYTimes",
+            meta: `${nytEnabled}/${nytTools.length}`,
+          },
+        ];
+
+        const preferenceNav = [
+          {
+            id: "layout",
+            label: "Tab Layout & Theme",
+            meta: "",
+          },
+          {
+            id: "notifications",
+            label: "Notifications",
+            meta: state.notifications.do_not_disturb ? "DND" : "",
+          },
+        ];
+
+        const systemNav = [
+          {
+            id: "diagnostics",
+            label: "Diagnostics & Limits",
+            alert: hasDiagnosticsWarning,
+          },
+          {
+            id: "windows_qa",
+            label: "Deferred Windows QA",
+            meta: String(state.deferred_windows_qa.length),
+          },
+        ];
+
+        const renderNavButton = (item) => `
+          <button
+            type="button"
+            class="nav-item${activeSettingsSection === item.id ? " active" : ""}"
+            data-settings-section="${item.id}"
+          >
+            <span class="nav-icon" aria-hidden="true">${NAV_ICONS[item.id]}</span>
+            <span class="nav-text">${escapeHtml(item.label)}</span>
+            ${item.meta ? `<span class="nav-meta">${escapeHtml(item.meta)}</span>` : ""}
+            ${item.alert ? `<span class="nav-alert-dot" title="Needs attention"></span>` : ""}
+          </button>
+        `;
+
+        let detailHtml = "";
+        switch (activeSettingsSection) {
+          case "nytimes":
+            detailHtml = renderServicePoolSection("nytimes");
+            break;
+          case "layout":
+            detailHtml = renderLayoutSection();
+            break;
+          case "notifications":
+            detailHtml = renderNotificationsSection();
+            break;
+          case "diagnostics":
+            detailHtml = renderDiagnosticsSection();
+            break;
+          case "windows_qa":
+            detailHtml = renderWindowsQaSection();
+            break;
+          case "google":
+          default:
+            detailHtml = renderServicePoolSection("google");
+            break;
+        }
+
+        const bannersHtml = `
+          ${
+            lastError
+              ? `<div class="banner error"><span>${escapeHtml(lastError)}</span><button class="banner-close" data-dismiss-banner="error" aria-label="Dismiss">&times;</button></div>`
+              : ""
+          }
+          ${
+            lastNotice
+              ? `<div class="banner notice"><span>${escapeHtml(lastNotice)}</span><button class="banner-close" data-dismiss-banner="notice" aria-label="Dismiss">&times;</button></div>`
+              : ""
+          }
+        `;
+
+        return `
+          <div class="settings-shell">
+            <nav class="settings-nav" aria-label="Settings sections">
+              <div class="nav-heading">Service Pools</div>
+              ${serviceNav.map(renderNavButton).join("")}
+
+              <div class="nav-divider"></div>
+              <div class="nav-heading">Preferences</div>
+              ${preferenceNav.map(renderNavButton).join("")}
+
+              <div class="nav-spacer"></div>
+              <div class="nav-divider"></div>
+              <div class="nav-heading">System</div>
+              ${systemNav.map(renderNavButton).join("")}
+            </nav>
+            <div class="settings-detail" id="settings-detail-pane">
+              <div class="settings-inner">
+                ${bannersHtml}
+                ${detailHtml}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function wireContentHandlers() {
+        const splashBtn = document.getElementById("splash-open-settings");
+        if (splashBtn) {
+          splashBtn.addEventListener("click", async () => {
+            const targetProvider = splashBtn.dataset.openProvider;
+            activeSettingsSection = targetProvider === "nytimes" ? "nytimes" : "google";
+            try {
+              state = await invokeCmd("open_settings");
+              render();
+            } catch (err) {
+              lastError = String(err);
+              render();
+            }
+          });
+        }
+
+        document.querySelectorAll("[data-settings-section]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            activeSettingsSection = btn.dataset.settingsSection;
+            pendingDeleteId = null;
+            lastError = null;
+            lastNotice = null;
+            render();
+          });
+        });
+
+        document.querySelectorAll("[data-dismiss-banner]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (btn.dataset.dismissBanner === "error") lastError = null;
+            if (btn.dataset.dismissBanner === "notice") lastNotice = null;
+            render();
+          });
+        });
+
+        document.querySelectorAll("[data-toggle-tool]").forEach((input) => {
+          input.addEventListener("change", async () => {
+            const toolId = input.dataset.toggleTool;
+            const enabled = Boolean(input.checked);
+            try {
+              state = await invokeCmd("set_tool_enabled", { toolId, enabled });
+              render();
+            } catch (err) {
+              lastError = String(err);
+              render();
+            }
+          });
+        });
+
+        const resetOrderBtn = document.getElementById("reset-tab-order-btn");
+        if (resetOrderBtn) {
+          resetOrderBtn.addEventListener("click", async () => {
+            try {
+              state = await invokeCmd("reset_tab_order");
+              lastNotice = "Tab order reset to default.";
+              render();
+            } catch (err) {
+              lastError = String(err);
+              render();
+            }
+          });
+        }
+
+        const addForm = document.getElementById("add-account-form");
+        if (addForm) {
+          addForm.addEventListener("submit", async (ev) => {
+            ev.preventDefault();
+            const provider = addForm.dataset.provider || "google";
+            const displayName = document.getElementById("new-display-name").value.trim();
+            const username = document.getElementById("new-username").value.trim();
+            if (!username) return;
+            try {
+              state = await invokeCmd("add_account", {
+                provider,
+                displayName: displayName || username,
+                username,
+              });
+              lastNotice = `Added ${displayName || username} to ${formatProviderName(provider)}.`;
+              render();
+            } catch (err) {
+              lastError = String(err);
+              render();
+            }
+          });
+        }
+
+        const nytCookieForm = document.getElementById("import-nytimes-cookie-form");
+        if (nytCookieForm) {
+          nytCookieForm.addEventListener("submit", async (ev) => {
+            ev.preventDefault();
+            const input = document.getElementById("nytimes-cookie-input");
+            const cookieValue = input ? input.value.trim() : "";
+            if (!cookieValue) return;
+            try {
+              state = await invokeCmd("import_nytimes_session_cookie", { cookieValue });
+              lastNotice = "NYT-S session cookie applied and active New York Times tabs reloaded.";
+              render();
+            } catch (err) {
+              lastError = String(err);
+              render();
+            }
+          });
+        }
+
+        document.querySelectorAll("[data-activate-account]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            try {
+              state = await invokeCmd("activate_account", {
+                accountId: btn.dataset.activateAccount,
+              });
+              render();
+            } catch (err) {
+              lastError = String(err);
+              render();
+            }
+          });
+        });
+
+        document.querySelectorAll("[data-default-account]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            try {
+              state = await invokeCmd("set_default_account", {
+                accountId: btn.dataset.defaultAccount,
+              });
+              render();
+            } catch (err) {
+              lastError = String(err);
+              render();
+            }
+          });
+        });
+
+        document.querySelectorAll("[data-request-remove]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            pendingDeleteId = btn.dataset.requestRemove;
+            render();
+          });
+        });
+
+        document.querySelectorAll("[data-cancel-remove]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            pendingDeleteId = null;
+            render();
+          });
+        });
+
+        document.querySelectorAll("[data-confirm-remove]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            try {
+              pendingDeleteId = null;
+              state = await invokeCmd("remove_account", {
+                accountId: btn.dataset.confirmRemove,
+              });
+              render();
+            } catch (err) {
+              lastError = String(err);
+              render();
+            }
+          });
+        });
+
+        const dndInput = document.getElementById("toggle-dnd-input");
+        if (dndInput) {
+          dndInput.addEventListener("change", async () => {
+            try {
+              state = await invokeCmd("set_do_not_disturb", {
+                enabled: Boolean(dndInput.checked),
+              });
+              render();
+            } catch (err) {
+              lastError = String(err);
+              render();
+            }
+          });
+        }
+
+        document.querySelectorAll("[data-theme-pref]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            try {
+              state = await invokeCmd("set_theme_preference", {
+                preference: btn.dataset.themePref,
+              });
+              render();
+            } catch (err) {
+              lastError = String(err);
+              render();
+            }
+          });
+        });
+
+        document.querySelectorAll("[data-reload-tool]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            try {
+              state = await invokeCmd("refresh_tool", {
+                toolId: btn.dataset.reloadTool,
+              });
+              lastNotice = "Reload requested.";
+              render();
+            } catch (err) {
+              lastError = String(err);
+              render();
+            }
+          });
+        });
+
+        const testNotifyBtn = document.getElementById("test-notify-btn");
+        if (testNotifyBtn) {
+          testNotifyBtn.addEventListener("click", async () => {
+            try {
+              const notif = await invokeCmd("emit_test_notification");
+              state.notifications = notif;
+              lastNotice = "Test notification sent through the notification worker.";
+              render();
+            } catch (err) {
+              lastError = String(err);
+              render();
+            }
+          });
+        }
+      }
+
+      function render() {
+        if (!state) return;
+        applyTheme(state.color_scheme);
+        renderTopBar();
+
+        const content = document.getElementById("content-area");
+        if (state.view_mode.mode === "settings") {
+          const existingDetail = document.getElementById("settings-detail-pane");
+          const prevScrollTop = existingDetail ? existingDetail.scrollTop : 0;
+
+          content.classList.remove("collapsed");
+          content.classList.add("settings-mode");
+          content.innerHTML = renderSettings();
+          wireContentHandlers();
+
+          const nextDetail = document.getElementById("settings-detail-pane");
+          if (nextDetail) {
+            nextDetail.scrollTop = prevScrollTop;
+          }
+          return;
+        }
+
+        content.classList.remove("settings-mode");
+        const activeTool = state.tools.find((t) => t.descriptor.id === state.view_mode.tool_id);
+        if (activeTool && activeTool.should_mount_webview) {
+          // Shell shrinks to the 52px top bar while the native child tool webview fills below.
+          content.classList.add("collapsed");
+          content.innerHTML = "";
+        } else if (activeTool) {
+          content.classList.remove("collapsed");
+          content.innerHTML = renderSplash(activeTool);
+          wireContentHandlers();
+        } else {
+          content.classList.remove("collapsed");
+          content.classList.add("settings-mode");
+          content.innerHTML = renderSettings();
+          wireContentHandlers();
+        }
+      }
+
+      function initPointerTabDrag() {
+        window.addEventListener("pointermove", (ev) => {
+          if (!pointerDrag || ev.pointerId !== pointerDrag.pointerId) return;
+          if (!pointerDrag.active) {
+            const dist = Math.hypot(
+              ev.clientX - pointerDrag.startX,
+              ev.clientY - pointerDrag.startY
+            );
+            if (dist < 6) return;
+            pointerDrag.active = true;
+            pointerDrag.btn.classList.add("dragging");
+            document.body.style.cursor = "grabbing";
+            try {
+              pointerDrag.btn.setPointerCapture(pointerDrag.pointerId);
+            } catch (_e) {
+              // Ignore if capture is unsupported
+            }
+          }
+          updatePointerDropTarget(ev.clientX);
+        });
+
+        const finishPointerDrag = async (ev, cancelled) => {
+          if (!pointerDrag || ev.pointerId !== pointerDrag.pointerId) return;
+          const drag = pointerDrag;
+          pointerDrag = null;
+          document.body.style.cursor = "";
+          try {
+            if (drag.btn.hasPointerCapture(drag.pointerId)) {
+              drag.btn.releasePointerCapture(drag.pointerId);
+            }
+          } catch (_e) {
+            // Ignore
+          }
+          clearDropIndicators();
+
+          if (drag.active) {
+            suppressClickUntil = Date.now() + 300;
+            if (!cancelled && drag.targetId) {
+              await commitTabReorder(drag.sourceId, drag.targetId, drag.placement);
+            }
+          }
+        };
+
+        window.addEventListener("pointerup", (ev) => {
+          finishPointerDrag(ev, false);
+        });
+        window.addEventListener("pointercancel", (ev) => {
+          finishPointerDrag(ev, true);
+        });
+      }
+
+      async function boot() {
+        initPointerTabDrag();
+
+        document.getElementById("settings-btn").addEventListener("click", async () => {
+          try {
+            state = await invokeCmd("open_settings");
+            render();
+          } catch (err) {
+            lastError = String(err);
+            render();
+          }
+        });
+
+        if (tauriEvent) {
+          const isEditingSettingsInput = () => {
+            const active = document.activeElement;
+            const content = document.getElementById("content-area");
+            return Boolean(
+              active &&
+                content &&
+                content.contains(active) &&
+                (active.tagName === "INPUT" || active.tagName === "TEXTAREA")
+            );
+          };
+
+          await tauriEvent.listen("philotes://notifications-updated", (event) => {
+            if (state && event.payload) {
+              state.notifications = event.payload;
+              if (isEditingSettingsInput()) {
+                renderTopBar();
+              } else {
+                render();
+              }
+            }
+          });
+          await tauriEvent.listen("philotes://state-updated", (event) => {
+            if (event.payload) {
+              state = event.payload;
+              if (isEditingSettingsInput()) {
+                applyTheme(state.color_scheme);
+                renderTopBar();
+              } else {
+                render();
+              }
+            }
+          });
+        }
+
+        state = await invokeCmd("bootstrap_state");
+        render();
+      }
+
+      boot().catch((err) => {
+        const content = document.getElementById("content-area");
+        content.classList.remove("settings-mode");
+        content.innerHTML = `<div class="banner error"><span>Failed to initialize Philotes shell: ${escapeHtml(err)}</span></div>`;
+      });
+    </script>
+  </body>
+</html>
